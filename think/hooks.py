@@ -4,6 +4,9 @@ app_publisher = "Amar Karthick P"
 app_description = "An interactive visual workspace for creating flowcharts, diagrams, connecting ideas, and visualizing processes through an intuitive canvas-based interface."
 app_email = "karthickpamar@gmail.com"
 app_license = "mit"
+app_icon_url = "/assets/think/images/logo.png"
+app_icon_title = "Think"
+app_icon_route = "/think"
 
 # Apps
 # ------------------
@@ -11,15 +14,15 @@ app_license = "mit"
 # required_apps = []
 
 # Each item in the list will be shown as an app in the apps page
-# add_to_apps_screen = [
-# 	{
-# 		"name": "think",
-# 		"logo": "/assets/think/logo.png",
-# 		"title": "Think",
-# 		"route": "/think",
-# 		"has_permission": "think.api.permission.has_app_permission",
-# 	}
-# ]
+add_to_apps_screen = [
+	{
+		"name": "think",
+		"logo": "/assets/think/images/logo.png",
+		"title": "Think",
+		"route": "/think",
+		# "has_permission": "think.api.check_app_permission",
+	}
+]
 
 # The dock, the rail down the left of the desk, is a document rather than a hook. Author it in
 # Manage Dock on a developer-mode site and press Export to App, and it is written to
@@ -73,6 +76,10 @@ app_license = "mit"
 # role_home_page = {
 # 	"Role": "home_page"
 # }
+
+website_route_rules = [
+	{"from_route": "/think/<path:app_path>", "to_route": "think"},
+]
 
 # Generators
 # ----------

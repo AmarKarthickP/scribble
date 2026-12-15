@@ -1,0 +1,16 @@
+{
+	"private": true,
+	"type": "module",
+	"name": "think",
+	"description": "An interactive visual workspace for creating flowcharts, diagrams, connecting ideas, and visualizing processes through an intuitive canvas-based interface.",
+	"author": "Amar Karthick P",
+	"license": "MIT",
+	"scripts": {
+		"postinstall": "cd frontend && yarn install --check-files",
+		"dev": "cd frontend && yarn dev",
+		"build": "cd frontend && yarn build",
+		"typecheck": "cd frontend && yarn typecheck",
+		"lint": "cd frontend && yarn lint",
+		"upgrade-frappeui": "cd frontend && yarn add frappe-ui@latest"
+	}
+}

@@ -1,0 +1,6 @@
+@import 'frappe-ui/style.css';
+
+/* Keep nested Reka menus above frappe-ui Popover content (z-[100]) */
+.menu-content {
+  z-index: 101;
+}
