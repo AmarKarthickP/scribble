@@ -1,7 +1,7 @@
 {
 	"private": true,
 	"type": "module",
-	"name": "think",
+	"name": "scribble",
 	"description": "An interactive visual workspace for creating flowcharts, diagrams, connecting ideas, and visualizing processes through an intuitive canvas-based interface.",
 	"author": "Amar Karthick P",
 	"license": "MIT",

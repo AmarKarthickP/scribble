@@ -13,7 +13,7 @@ function readSessionUser(): string | null {
   return _sessionUser
 }
 
-export const sessionStore = defineStore('think-session', () => {
+export const sessionStore = defineStore('scribble-session', () => {
   const user = ref<string | null>(readSessionUser())
   const isLoggedIn = computed(() => Boolean(user.value))
 
@@ -33,7 +33,7 @@ export const sessionStore = defineStore('think-session', () => {
     url: 'logout',
     onSuccess() {
       user.value = null
-      window.location.href = '/login?redirect-to=/think'
+      window.location.href = '/login?redirect-to=/scribble'
     },
   })
 

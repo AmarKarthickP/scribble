@@ -1,5 +1,5 @@
 [project]
-name = "think"
+name = "scribble"
 authors = [
     { name = "Amar Karthick P", email = "karthickpamar@gmail.com"}
 ]

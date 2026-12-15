@@ -26,7 +26,7 @@
               >
                 <div class="min-w-0">
                   <div class="truncate text-sm font-semibold text-ink-gray-9">
-                    {{ __('Think') }}
+                    {{ __('Scribble') }}
                   </div>
                   <div class="truncate text-xs text-ink-gray-5">
                     {{ currentUser.full_name }}

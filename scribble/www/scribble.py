@@ -3,7 +3,7 @@ from frappe import _
 from frappe.translate import get_messages_for_boot, get_translated_doctypes
 from frappe.utils import cint, get_system_timezone
 
-from think.api import check_app_permission
+from scribble.api import check_app_permission
 
 no_cache = 1
 
@@ -26,7 +26,7 @@ def get_boot():
 	return frappe._dict(
 		{
 			"frappe_version": frappe.__version__,
-			"default_route": "/think",
+			"default_route": "/scribble",
 			"site_name": frappe.local.site,
 			"socketio_port": frappe.conf.socketio_port,
 			"read_only_mode": frappe.flags.read_only,

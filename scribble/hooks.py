@@ -1,12 +1,12 @@
-app_name = "think"
-app_title = "Think"
+app_name = "scribble"
+app_title = "Scribble"
 app_publisher = "Amar Karthick P"
 app_description = "An interactive visual workspace for creating flowcharts, diagrams, connecting ideas, and visualizing processes through an intuitive canvas-based interface."
 app_email = "karthickpamar@gmail.com"
 app_license = "mit"
-app_icon_url = "/assets/think/images/logo.png"
-app_icon_title = "Think"
-app_icon_route = "/think"
+app_icon_url = "/assets/scribble/images/logo.png"
+app_icon_title = "Scribble"
+app_icon_route = "/scribble"
 
 # Apps
 # ------------------
@@ -16,17 +16,17 @@ app_icon_route = "/think"
 # Each item in the list will be shown as an app in the apps page
 add_to_apps_screen = [
 	{
-		"name": "think",
-		"logo": "/assets/think/images/logo.png",
-		"title": "Think",
-		"route": "/think",
-		# "has_permission": "think.api.check_app_permission",
+		"name": "scribble",
+		"logo": "/assets/scribble/images/logo.png",
+		"title": "Scribble",
+		"route": "/scribble",
+		# "has_permission": "scribble.api.check_app_permission",
 	}
 ]
 
 # The dock, the rail down the left of the desk, is a document rather than a hook. Author it in
 # Manage Dock on a developer-mode site and press Export to App, and it is written to
-# `think/dock/think/think.json` for git to carry. An app that ships none has no
+# `scribble/dock/scribble/scribble.json` for git to carry. An app that ships none has no
 # rail: its sidebar gets a switcher in the header instead.
 #
 # A companion app, one that extends a host app rather than standing on its own, says so with
@@ -37,15 +37,15 @@ add_to_apps_screen = [
 # ------------------
 
 # include js, css files in header of desk.html
-# app_include_css = "/assets/think/css/think.css"
-# app_include_js = "/assets/think/js/think.js"
+# app_include_css = "/assets/scribble/css/scribble.css"
+# app_include_js = "/assets/scribble/js/scribble.js"
 
 # include js, css files in header of web template
-# web_include_css = "/assets/think/css/think.css"
-# web_include_js = "/assets/think/js/think.js"
+# web_include_css = "/assets/scribble/css/scribble.css"
+# web_include_js = "/assets/scribble/js/scribble.js"
 
 # include custom scss in every website theme (without file extension ".scss")
-# website_theme_scss = "think/public/scss/website"
+# website_theme_scss = "scribble/public/scss/website"
 
 # include js, css files in header of web form
 # webform_include_js = {"doctype": "public/js/doctype.js"}
@@ -64,7 +64,7 @@ add_to_apps_screen = [
 # Svg Icons
 # ------------------
 # include app icons in desk
-# app_include_icons = "think/public/icons.svg"
+# app_include_icons = "scribble/public/icons.svg"
 
 # Home Pages
 # ----------
@@ -78,7 +78,7 @@ add_to_apps_screen = [
 # }
 
 website_route_rules = [
-	{"from_route": "/think/<path:app_path>", "to_route": "think"},
+	{"from_route": "/scribble/<path:app_path>", "to_route": "scribble"},
 ]
 
 # Generators
@@ -95,60 +95,60 @@ website_route_rules = [
 
 # add methods and filters to jinja environment
 # jinja = {
-# 	"methods": "think.utils.jinja_methods",
-# 	"filters": "think.utils.jinja_filters"
+# 	"methods": "scribble.utils.jinja_methods",
+# 	"filters": "scribble.utils.jinja_filters"
 # }
 
 # Installation
 # ------------
 
-# before_install = "think.install.before_install"
-# after_install = "think.install.after_install"
+# before_install = "scribble.install.before_install"
+# after_install = "scribble.install.after_install"
 
 # Uninstallation
 # ------------
 
-# before_uninstall = "think.uninstall.before_uninstall"
-# after_uninstall = "think.uninstall.after_uninstall"
+# before_uninstall = "scribble.uninstall.before_uninstall"
+# after_uninstall = "scribble.uninstall.after_uninstall"
 
 # Integration Setup
 # ------------------
 # To set up dependencies/integrations with other apps
 # Name of the app being installed is passed as an argument
 
-# before_app_install = "think.utils.before_app_install"
-# after_app_install = "think.utils.after_app_install"
+# before_app_install = "scribble.utils.before_app_install"
+# after_app_install = "scribble.utils.after_app_install"
 
 # Integration Cleanup
 # -------------------
 # To clean up dependencies/integrations with other apps
 # Name of the app being uninstalled is passed as an argument
 
-# before_app_uninstall = "think.utils.before_app_uninstall"
-# after_app_uninstall = "think.utils.after_app_uninstall"
+# before_app_uninstall = "scribble.utils.before_app_uninstall"
+# after_app_uninstall = "scribble.utils.after_app_uninstall"
 
 # Build
 # ------------------
 # To hook into the build process
 
-# after_build = "think.build.after_build"
+# after_build = "scribble.build.after_build"
 
 # To hook into the build process of other apps
 # The list of apps being built is passed as an argument
 
-# after_app_build = "think.build.after_app_build"
+# after_app_build = "scribble.build.after_app_build"
 
 # Desk Notifications
 # ------------------
 # See frappe.core.notifications.get_notification_config
 
-# notification_config = "think.notifications.get_notification_config"
+# notification_config = "scribble.notifications.get_notification_config"
 
 # Awesome Bar
 # -----------
 # Extra search results: list of dicts with label, description, route, index.
 # route: ["List", "ToDo"], "/desk/docs/some/page", or "https://example.com"
-# awesomebar_search = ["think.search.awesomebar_results"]
+# awesomebar_search = ["scribble.search.awesomebar_results"]
 
 # Permissions
 # -----------
@@ -179,47 +179,47 @@ website_route_rules = [
 
 # scheduler_events = {
 # 	"all": [
-# 		"think.tasks.all"
+# 		"scribble.tasks.all"
 # 	],
 # 	"daily": [
-# 		"think.tasks.daily"
+# 		"scribble.tasks.daily"
 # 	],
 # 	"hourly": [
-# 		"think.tasks.hourly"
+# 		"scribble.tasks.hourly"
 # 	],
 # 	"weekly": [
-# 		"think.tasks.weekly"
+# 		"scribble.tasks.weekly"
 # 	],
 # 	"monthly": [
-# 		"think.tasks.monthly"
+# 		"scribble.tasks.monthly"
 # 	],
 # }
 
 # Testing
 # -------
 
-# before_tests = "think.install.before_tests"
+# before_tests = "scribble.install.before_tests"
 
 # Extend DocType Class
 # ------------------------------
 #
 # Specify custom mixins to extend the standard doctype controller.
 # extend_doctype_class = {
-# 	"Task": "think.custom.task.CustomTaskMixin"
+# 	"Task": "scribble.custom.task.CustomTaskMixin"
 # }
 
 # Overriding Methods
 # ------------------------------
 #
 # override_whitelisted_methods = {
-# 	"frappe.desk.doctype.event.event.get_events": "think.event.get_events"
+# 	"frappe.desk.doctype.event.event.get_events": "scribble.event.get_events"
 # }
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
 # along with any modifications made in other Frappe apps
 # override_doctype_dashboards = {
-# 	"Task": "think.task.get_dashboard_data"
+# 	"Task": "scribble.task.get_dashboard_data"
 # }
 
 # exempt linked doctypes from being automatically cancelled
@@ -233,13 +233,13 @@ website_route_rules = [
 
 # Request Events
 # ----------------
-# before_request = ["think.utils.before_request"]
-# after_request = ["think.utils.after_request"]
+# before_request = ["scribble.utils.before_request"]
+# after_request = ["scribble.utils.after_request"]
 
 # Job Events
 # ----------
-# before_job = ["think.utils.before_job"]
-# after_job = ["think.utils.after_job"]
+# before_job = ["scribble.utils.before_job"]
+# after_job = ["scribble.utils.after_job"]
 
 # User Data Protection
 # --------------------
@@ -269,10 +269,10 @@ website_route_rules = [
 # --------------------------------
 
 # auth_hooks = [
-# 	"think.auth.validate"
+# 	"scribble.auth.validate"
 # ]
 
-# on_social_login = "think.auth.on_social_login"
+# on_social_login = "scribble.auth.on_social_login"
 
 # Automatically update python controller files with type annotations for this app.
 # export_python_type_annotations = True

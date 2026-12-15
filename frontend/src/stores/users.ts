@@ -2,9 +2,9 @@ import { defineStore } from 'pinia'
 import { createResource } from 'frappe-ui'
 import { computed, reactive } from 'vue'
 import { sessionStore } from './session'
-import type { ThinkUser } from '@/types'
+import type { ScribbleUser } from '@/types'
 
-function normalizeUser(user: Partial<ThinkUser>): ThinkUser {
+function normalizeUser(user: Partial<ScribbleUser>): ScribbleUser {
   const name = user.name || user.email || ''
   const email = user.email || name
   const fallbackName = name || email
@@ -24,16 +24,16 @@ function normalizeUser(user: Partial<ThinkUser>): ThinkUser {
   }
 }
 
-export const usersStore = defineStore('think-users', () => {
+export const usersStore = defineStore('scribble-users', () => {
   const session = sessionStore()
-  const usersByName = reactive<Record<string, ThinkUser>>({})
+  const usersByName = reactive<Record<string, ScribbleUser>>({})
 
-  const users = createResource<ThinkUser[]>({
-    url: 'think.api.session.get_users',
-    cache: 'think-users',
+  const users = createResource<ScribbleUser[]>({
+    url: 'scribble.api.session.get_users',
+    cache: 'scribble-users',
     initialData: [],
     auto: false,
-    transform(data: ThinkUser[]) {
+    transform(data: ScribbleUser[]) {
       const normalized = (data || []).filter(Boolean).map(normalizeUser)
       for (const user of normalized) {
         usersByName[user.name] = user
@@ -45,12 +45,12 @@ export const usersStore = defineStore('think-users', () => {
     },
     onError(error: { exc_type?: string }) {
       if (error?.exc_type === 'AuthenticationError') {
-        window.location.href = '/login?redirect-to=/think'
+        window.location.href = '/login?redirect-to=/scribble'
       }
     },
   })
 
-  function getUser(email?: string | null): ThinkUser {
+  function getUser(email?: string | null): ScribbleUser {
     const key =
       !email || email === 'sessionUser' ? session.user || 'Guest' : email
     if (!usersByName[key]) {

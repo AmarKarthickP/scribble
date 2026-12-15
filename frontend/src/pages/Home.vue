@@ -3,7 +3,7 @@
     <PageHeader>
       <div class="flex items-center gap-2">
         <span class="text-lg font-semibold text-ink-gray-9">
-          {{ __('Think') }}
+          {{ __('Scribble') }}
         </span>
         <Badge :label="__('Ready')" theme="green" variant="subtle" />
       </div>
@@ -30,7 +30,7 @@
           <div class="flex items-start justify-between gap-4">
             <div>
               <h1 class="text-xl font-semibold text-ink-gray-9">
-                {{ __('Welcome to Think, {0}', [currentUser.full_name]) }}
+                {{ __('Welcome to Scribble, {0}', [currentUser.full_name]) }}
               </h1>
               <p class="mt-1 text-base text-ink-gray-6">
                 {{

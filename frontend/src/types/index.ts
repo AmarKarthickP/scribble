@@ -18,7 +18,7 @@ export interface BootContext {
   timezone: BootTimezone
 }
 
-export interface ThinkUser {
+export interface ScribbleUser {
   name: string
   email: string
   enabled: number

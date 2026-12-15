@@ -22,7 +22,7 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const router = createRouter({
-  history: createWebHistory('/think'),
+  history: createWebHistory('/scribble'),
   routes,
 })
 
@@ -31,7 +31,7 @@ router.beforeEach(async (to) => {
   const { users, hasAccess } = usersStore()
 
   if (!isLoggedIn) {
-    window.location.href = '/login?redirect-to=/think'
+    window.location.href = '/login?redirect-to=/scribble'
     return false
   }
 

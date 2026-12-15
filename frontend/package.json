@@ -1,5 +1,5 @@
 {
-  "name": "think-ui",
+  "name": "scribble-ui",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build --base=/assets/think/frontend/ && yarn copy-html-entry",
-    "copy-html-entry": "cp ../think/public/frontend/index.html ../think/www/think.html",
+    "build": "vite build --base=/assets/scribble/frontend/ && yarn copy-html-entry",
+    "copy-html-entry": "cp ../scribble/public/frontend/index.html ../scribble/www/scribble.html",
     "serve": "vite preview",
     "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint .",

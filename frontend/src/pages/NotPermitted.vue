@@ -10,7 +10,7 @@
       <p class="text-base text-ink-gray-6">
         {{
           __(
-            'You do not have permission to access Think. Please contact your administrator if you believe this is an error.',
+            'You do not have permission to access Scribble. Please contact your administrator if you believe this is an error.',
           )
         }}
       </p>

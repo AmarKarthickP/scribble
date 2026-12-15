@@ -54,7 +54,7 @@ function mountApp() {
 
 if (import.meta.env.DEV) {
   frappeRequest<BootContext>({
-    url: '/api/method/think.www.think.get_context_for_dev',
+    url: '/api/method/scribble.www.scribble.get_context_for_dev',
   }).then((values) => {
     Object.assign(window, values)
     mountApp()

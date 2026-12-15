@@ -13,15 +13,15 @@ const frappeUIRoot = fs.realpathSync(
 export default defineConfig({
   plugins: [
     frappeui({
-      frontendRoute: '/think',
+      frontendRoute: '/scribble',
       frappeProxy: true,
       lucideIcons: true,
       jinjaBootData: true,
       // its esbuild helper breaks Vite 8's dependency scan
       codeLanguages: false,
       buildConfig: {
-        outDir: '../think/public/frontend',
-        indexHtmlPath: '../think/www/think.html',
+        outDir: '../scribble/public/frontend',
+        indexHtmlPath: '../scribble/www/scribble.html',
         emptyOutDir: true,
         sourcemap: true,
       },

@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from think.api import check_app_permission
+from scribble.api import check_app_permission
 
 USER_FIELDS = [
 	"name",
@@ -20,7 +20,7 @@ USER_FIELDS = [
 def get_users():
 	"""Return enabled system users and mark the current session user."""
 	if not check_app_permission():
-		frappe.throw(_("You are not permitted to access Think."), frappe.PermissionError)
+		frappe.throw(_("You are not permitted to access Scribble."), frappe.PermissionError)
 
 	users = frappe.qb.get_query(
 		"User",
