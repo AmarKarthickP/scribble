@@ -6,8 +6,8 @@ import { usersStore } from '@/stores/users'
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    name: 'Home',
-    component: () => import('@/pages/Home.vue'),
+    name: 'Desk',
+    component: () => import('@/pages/Desk.vue'),
   },
   {
     path: '/not-permitted',
@@ -26,40 +26,40 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach(async (to) => {
-  const { isLoggedIn } = sessionStore()
-  const { users, hasAccess } = usersStore()
+// router.beforeEach(async (to) => {
+//   const { isLoggedIn } = sessionStore()
+//   const { users, hasAccess } = usersStore()
 
-  if (!isLoggedIn) {
-    window.location.href = '/login?redirect-to=/scribble'
-    return false
-  }
+//   if (!isLoggedIn) {
+//     window.location.href = '/login?redirect-to=/scribble'
+//     return false
+//   }
 
-  if (!users.fetched) {
-    try {
-      await users.fetch()
-    } catch (error) {
-      const excType = (error as { exc_type?: string })?.exc_type
-      if (excType === 'PermissionError') {
-        if (to.name !== 'Not Permitted') {
-          return { name: 'Not Permitted' }
-        }
-        return true
-      }
-      console.error('Error loading users', error)
-      return false
-    }
-  }
+//   if (!users.fetched) {
+//     try {
+//       await users.fetch()
+//     } catch (error) {
+//       const excType = (error as { exc_type?: string })?.exc_type
+//       if (excType === 'PermissionError') {
+//         if (to.name !== 'Not Permitted') {
+//           return { name: 'Not Permitted' }
+//         }
+//         return true
+//       }
+//       console.error('Error loading users', error)
+//       return false
+//     }
+//   }
 
-  if (to.name !== 'Not Permitted' && !hasAccess()) {
-    return { name: 'Not Permitted' }
-  }
+//   if (to.name !== 'Not Permitted' && !hasAccess()) {
+//     return { name: 'Not Permitted' }
+//   }
 
-  if (to.name === 'Not Permitted' && hasAccess()) {
-    return { name: 'Home' }
-  }
+//   if (to.name === 'Not Permitted' && hasAccess()) {
+//     return { name: 'Home' }
+//   }
 
-  return true
-})
+//   return true
+// })
 
 export default router
