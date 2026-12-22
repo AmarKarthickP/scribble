@@ -117,6 +117,9 @@ const emit = defineEmits<{
 	'toggle-theme': []
 	'open-shortcuts': []
 	'open-templates': []
+	'open-share': []
+	'open-publish': []
+	'open-history': []
 	'select-tool': [tool: 'select' | 'hand' | 'connector' | 'text']
 }>()
 
@@ -262,6 +265,30 @@ const entries = computed<PaletteEntry[]>(() => {
 			icon: 'lucide-layout-template',
 			keywords: ['template', 'flowchart', 'diagram', 'gallery'],
 			run: () => emit('open-templates'),
+		},
+		{
+			id: 'act-share',
+			label: 'Share Space',
+			group: 'Space',
+			icon: 'lucide-share-2',
+			keywords: ['share', 'link', 'public', 'cloud'],
+			run: () => emit('open-share'),
+		},
+		{
+			id: 'act-publish',
+			label: 'Publish & Export',
+			group: 'Space',
+			icon: 'lucide-upload',
+			keywords: ['publish', 'export', 'svg', 'png', 'pdf', 'json', 'import', 'download'],
+			run: () => emit('open-publish'),
+		},
+		{
+			id: 'act-history',
+			label: 'Version History',
+			group: 'Space',
+			icon: 'lucide-history',
+			keywords: ['version', 'history', 'snapshot', 'restore'],
+			run: () => emit('open-history'),
 		},
 		{
 			id: 'act-clear',

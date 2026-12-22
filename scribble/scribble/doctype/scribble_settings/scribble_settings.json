@@ -1,0 +1,63 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 16:45:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enable_public_sharing",
+  "self_hosted_fonts_only",
+  "max_scene_size_mb",
+  "enable_realtime_cursors"
+ ],
+ "fields": [
+  {
+   "default": "1",
+   "fieldname": "enable_public_sharing",
+   "fieldtype": "Check",
+   "label": "Enable Public Sharing"
+  },
+  {
+   "default": "1",
+   "fieldname": "self_hosted_fonts_only",
+   "fieldtype": "Check",
+   "label": "Self-Hosted Fonts Only"
+  },
+  {
+   "default": "10",
+   "fieldname": "max_scene_size_mb",
+   "fieldtype": "Int",
+   "label": "Max Scene Size (MB)"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_realtime_cursors",
+   "fieldtype": "Check",
+   "label": "Enable Realtime Cursors"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-22 16:45:00.000000",
+ "modified_by": "Administrator",
+ "module": "Scribble",
+ "name": "Scribble Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "All"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

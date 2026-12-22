@@ -7,13 +7,18 @@
  "field_order": [
   "title",
   "status",
+  "folder",
+  "is_favorite",
   "column_break_meta",
   "schema_version",
   "is_public",
   "share_token",
+  "published_version",
   "section_break_audit",
   "last_edited_by",
   "last_edited_at",
+  "node_count",
+  "scene_file",
   "section_break_scene",
   "scene_json"
  ],
@@ -35,6 +40,19 @@
    "in_standard_filter": 1,
    "label": "Status",
    "options": "Draft\nPublished"
+  },
+  {
+   "fieldname": "folder",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Folder",
+   "options": "Scribble Folder"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_favorite",
+   "fieldtype": "Check",
+   "label": "Is Favorite"
   },
   {
    "fieldname": "column_break_meta",
@@ -61,6 +79,13 @@
    "unique": 1
   },
   {
+   "default": "0",
+   "fieldname": "published_version",
+   "fieldtype": "Int",
+   "label": "Published Version",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_audit",
    "fieldtype": "Section Break",
    "label": "Activity"
@@ -80,6 +105,19 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "fieldname": "node_count",
+   "fieldtype": "Int",
+   "label": "Node Count",
+   "read_only": 1
+  },
+  {
+   "fieldname": "scene_file",
+   "fieldtype": "Attach",
+   "label": "Scene File",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_scene",
    "fieldtype": "Section Break",
    "label": "Scene Data"
@@ -92,7 +130,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 14:10:00.000000",
+ "modified": "2026-12-22 16:45:00.000000",
  "modified_by": "Administrator",
  "module": "Scribble",
  "name": "Scribble Space",

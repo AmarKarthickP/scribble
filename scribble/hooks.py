@@ -156,10 +156,12 @@ website_route_rules = [
 
 permission_query_conditions = {
 	"Scribble Space": "scribble.scribble.doctype.scribble_space.scribble_space.get_permission_query_conditions",
+	"Scribble Folder": "scribble.scribble.doctype.scribble_folder.scribble_folder.get_permission_query_conditions",
 }
 
 has_permission = {
 	"Scribble Space": "scribble.scribble.doctype.scribble_space.scribble_space.has_permission",
+	"Scribble Folder": "scribble.scribble.doctype.scribble_folder.scribble_folder.has_permission",
 }
 
 # Document Events

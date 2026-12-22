@@ -138,31 +138,112 @@
 				<div>
 					<h1 class="text-2xl font-semibold text-ink-gray-9">Spaces</h1>
 					<p class="text-xs text-ink-gray-5">
-						{{ spacesStore.spaces.length }}
-						{{ spacesStore.spaces.length === 1 ? 'space' : 'spaces' }}
+						{{ displayedSpaces.length }}
+						{{ displayedSpaces.length === 1 ? 'space' : 'spaces' }}
 					</p>
 				</div>
-				<div class="w-full sm:w-64">
-					<TextInput
-						v-model="searchQuery"
-						type="search"
-						variant="outline"
-						placeholder="Search spaces"
-						@update:model-value="onSearchChange"
+				<div class="flex items-center gap-2 w-full sm:w-auto">
+					<select
+						v-model="sortBy"
+						class="h-8 rounded-3 border border-outline-gray-2 bg-surface-base px-2 text-xs text-ink-gray-7 outline-none shrink-0"
+						aria-label="Sort spaces"
 					>
-						<template #prefix>
-							<span class="lucide-search size-4 text-ink-gray-5" />
-						</template>
-					</TextInput>
+						<option value="recent">Recently edited</option>
+						<option value="title">Title A–Z</option>
+						<option value="newest">Newest</option>
+					</select>
+					<div class="w-full sm:w-64">
+						<TextInput
+							v-model="searchQuery"
+							type="search"
+							variant="outline"
+							placeholder="Search spaces"
+							@update:model-value="onSearchChange"
+						>
+							<template #prefix>
+								<span class="lucide-search size-4 text-ink-gray-5" />
+							</template>
+						</TextInput>
+					</div>
 				</div>
 			</div>
 
+			<!-- Folders & Favorites Filter Bar -->
+			<div class="flex items-center gap-2 flex-wrap">
+				<button
+					type="button"
+					class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border transition-colors"
+					:class="
+						!activeFolder && !favoritesOnly
+							? 'bg-ink-gray-9 text-surface-base border-ink-gray-9'
+							: 'bg-surface-base text-ink-gray-6 border-outline-gray-1 hover:bg-surface-gray-1'
+					"
+					@click="selectFilter(null, false)"
+				>
+					<span class="lucide-layout-grid size-3.5" />
+					All
+				</button>
+				<button
+					type="button"
+					class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border transition-colors"
+					:class="
+						favoritesOnly
+							? 'bg-ink-gray-9 text-surface-base border-ink-gray-9'
+							: 'bg-surface-base text-ink-gray-6 border-outline-gray-1 hover:bg-surface-gray-1'
+					"
+					@click="selectFilter(null, true)"
+				>
+					<span class="lucide-star size-3.5" />
+					Favorites
+				</button>
+				<button
+					v-if="spacesStore.folders.length > 0"
+					type="button"
+					class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border transition-colors"
+					:class="
+						activeFolder === '__unfiled__'
+							? 'bg-ink-gray-9 text-surface-base border-ink-gray-9'
+							: 'bg-surface-base text-ink-gray-6 border-outline-gray-1 hover:bg-surface-gray-1'
+					"
+					@click="selectFilter('__unfiled__', false)"
+				>
+					<span class="lucide-inbox size-3.5" />
+					Unfiled
+				</button>
+				<button
+					v-for="folder in spacesStore.folders"
+					:key="folder.name"
+					type="button"
+					class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border transition-colors"
+					:class="
+						activeFolder === folder.name
+							? 'bg-ink-gray-9 text-surface-base border-ink-gray-9'
+							: 'bg-surface-base text-ink-gray-6 border-outline-gray-1 hover:bg-surface-gray-1'
+					"
+					@click="selectFilter(folder.name, false)"
+				>
+					<span
+						class="size-2 rounded-full shrink-0"
+						:style="{ backgroundColor: folder.color || '#6b7280' }"
+					/>
+					{{ folder.folder_name }}
+				</button>
+				<button
+					type="button"
+					class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-ink-gray-5 border border-dashed border-outline-gray-2 hover:text-ink-gray-8 hover:border-outline-gray-3 transition-colors"
+					@click="openNewFolderDialog"
+				>
+					<span class="lucide-folder-plus size-3.5" />
+					New folder
+				</button>
+			</div>
+
 			<div
-				v-if="spacesStore.spaces.length > 0"
+				v-if="displayedSpaces.length > 0"
 				class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"
 			>
 				<div
-					v-for="space in spacesStore.spaces"
+					v-for="space in displayedSpaces"
 					:key="space.name"
 					:ref="(el) => setSpaceCardRef(space.name, el)"
 					class="group rounded-4 border border-outline-gray-1 bg-surface-sidebar hover:border-outline-gray-3 hover:shadow-sm transition-all cursor-pointer overflow-hidden flex flex-col"
@@ -170,11 +251,20 @@
 				>
 					<!-- Actual Canvas Background Preview -->
 					<div
-						class="h-28 bg-surface-base border-b border-outline-gray-1 flex items-center justify-center text-ink-gray-4"
+						class="relative h-28 bg-surface-base border-b border-outline-gray-1 flex items-center justify-center text-ink-gray-4"
 						:class="{ dark: space.canvas_meta?.theme === 'dark' }"
 						:style="getCardCanvasBackground(space)"
 					>
 						<span class="lucide-workflow size-7 opacity-40 group-hover:opacity-70 transition-opacity" />
+						<button
+							type="button"
+							class="absolute top-2 right-2 size-7 rounded-full flex items-center justify-center bg-surface-base/80 backdrop-blur border border-outline-gray-1 transition-opacity"
+							:class="space.is_favorite ? 'opacity-100 text-amber-500' : 'opacity-0 group-hover:opacity-100 text-ink-gray-5 hover:text-ink-gray-8'"
+							:aria-label="space.is_favorite ? 'Remove from favorites' : 'Add to favorites'"
+							@click.stop="toggleSpaceFavorite(space)"
+						>
+							<span class="lucide-star size-3.5" />
+						</button>
 					</div>
 
 					<div class="p-3.5 flex items-start justify-between gap-2">
@@ -182,14 +272,21 @@
 							<div class="text-sm font-medium text-ink-gray-8 truncate">
 								{{ space.title }}
 							</div>
-							<div class="flex items-center gap-2 text-xs text-ink-gray-5">
+							<div class="flex items-center gap-2 text-xs text-ink-gray-5 flex-wrap">
 								<span>{{ formatUpdated(space.last_edited_at || space.modified) }}</span>
 								<Badge
 									:label="space.status"
-									:theme="space.status === 'Published' ? 'green' : 'red'"
+									:theme="space.status === 'Published' ? 'green' : 'gray'"
 									size="sm"
 									variant="subtle"
 								/>
+								<span
+									v-if="space.is_public"
+									class="inline-flex items-center gap-0.5 text-[11px] text-ink-green-3"
+									title="Public link enabled"
+								>
+									<span class="lucide-globe size-3" />
+								</span>
 							</div>
 						</div>
 						<div @click.stop>
@@ -211,16 +308,44 @@
 				v-else
 				class="py-16 text-center space-y-2"
 			>
-				<p class="text-sm text-ink-gray-6">No spaces match "{{ searchQuery }}"</p>
+				<p class="text-sm text-ink-gray-6">
+					{{ searchQuery ? `No spaces match "${searchQuery}"` : 'No spaces in this view yet.' }}
+				</p>
 				<Button
+					v-if="searchQuery || activeFolder || favoritesOnly"
 					variant="subtle"
 					theme="gray"
 					size="sm"
-					label="Clear search"
-					@click="clearSearch"
+					label="Clear filters"
+					@click="clearFilters"
 				/>
 			</div>
 		</main>
+
+		<!-- New Folder Dialog -->
+		<Dialog
+			v-model:open="isFolderDialogOpen"
+			title="Create Folder"
+			size="sm"
+			:actions="[
+				{
+					label: 'Create',
+					variant: 'solid',
+					theme: 'gray',
+					onClick: confirmCreateFolder,
+				},
+			]"
+		>
+			<div class="space-y-3 py-1">
+				<TextInput
+					v-model="newFolderName"
+					label="Folder Name"
+					placeholder="e.g. Product Architecture"
+					variant="outline"
+					@keydown.enter="confirmCreateFolder"
+				/>
+			</div>
+		</Dialog>
 
 		<!-- Create New Space Dialog -->
 		<Dialog
@@ -395,19 +520,76 @@ const starters = computed<
 ])
 
 const searchQuery = ref('')
+const activeFolder = ref<string | null>(null)
+const favoritesOnly = ref(false)
+const sortBy = ref<'recent' | 'title' | 'newest'>('recent')
+const isFolderDialogOpen = ref(false)
+const newFolderName = ref('')
 let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+const displayedSpaces = computed(() => {
+	const list = [...spacesStore.spaces]
+	if (sortBy.value === 'title') {
+		list.sort((a, b) => a.title.localeCompare(b.title))
+	} else if (sortBy.value === 'newest') {
+		list.sort((a, b) => (b.creation || '').localeCompare(a.creation || ''))
+	}
+	return list
+})
+
+function fetchWithFilters(q = searchQuery.value) {
+	return spacesStore.fetchSpaces(q, {
+		folder: activeFolder.value,
+		favoritesOnly: favoritesOnly.value,
+	})
+}
+
+function selectFilter(folder: string | null, favOnly: boolean) {
+	activeFolder.value = folder
+	favoritesOnly.value = favOnly
+	void fetchWithFilters()
+}
 
 function onSearchChange(val: string | number) {
 	const q = String(val ?? '')
 	if (searchTimer) clearTimeout(searchTimer)
 	searchTimer = setTimeout(() => {
-		spacesStore.fetchSpaces(q)
+		void fetchWithFilters(q)
 	}, 200)
 }
 
-function clearSearch() {
+function clearFilters() {
 	searchQuery.value = ''
-	spacesStore.fetchSpaces()
+	activeFolder.value = null
+	favoritesOnly.value = false
+	void fetchWithFilters('')
+}
+
+function openNewFolderDialog() {
+	newFolderName.value = ''
+	isFolderDialogOpen.value = true
+}
+
+async function confirmCreateFolder() {
+	const name = newFolderName.value.trim()
+	if (!name) return
+	try {
+		await spacesStore.createFolder(name)
+		isFolderDialogOpen.value = false
+		toast.success('Folder created')
+	} catch (err) {
+		console.error(err)
+		toast.error('Could not create folder')
+	}
+}
+
+async function toggleSpaceFavorite(space: SpaceSummary) {
+	try {
+		await spacesStore.toggleFavorite(space.name, !space.is_favorite)
+	} catch (err) {
+		console.error(err)
+		toast.error('Could not update favorite')
+	}
 }
 
 // Create dialog & Templates gallery
@@ -588,11 +770,42 @@ function openSpace(space: SpaceSummary) {
 }
 
 function getSpaceActions(space: SpaceSummary) {
+	const folderOptions = spacesStore.folders.map((f) => ({
+		label: `Move to ${f.folder_name}`,
+		icon: 'lucide-folder',
+		onClick: async () => {
+			try {
+				await spacesStore.moveToFolder(space.name, f.name)
+				toast.success(`Moved to ${f.folder_name}`)
+			} catch {
+				toast.error('Could not move space')
+			}
+		},
+	}))
+	if (space.folder) {
+		folderOptions.push({
+			label: 'Remove from folder',
+			icon: 'lucide-folder-minus',
+			onClick: async () => {
+				try {
+					await spacesStore.moveToFolder(space.name, null)
+					toast.success('Removed from folder')
+				} catch {
+					toast.error('Could not move space')
+				}
+			},
+		})
+	}
 	return [
 		{
 			label: 'Open',
 			icon: 'lucide-external-link',
 			onClick: () => openSpace(space),
+		},
+		{
+			label: space.is_favorite ? 'Remove favorite' : 'Add to favorites',
+			icon: 'lucide-star',
+			onClick: () => toggleSpaceFavorite(space),
 		},
 		{
 			label: 'Rename',
@@ -611,6 +824,7 @@ function getSpaceActions(space: SpaceSummary) {
 				}
 			},
 		},
+		...folderOptions,
 		{
 			label: 'Delete',
 			icon: 'lucide-trash-2',
@@ -639,7 +853,10 @@ function formatUpdated(iso: string | null): string {
 }
 
 onMounted(() => {
-	spacesStore.fetchSpaces().catch((err) => {
+	void Promise.all([
+		spacesStore.fetchSpaces(),
+		spacesStore.fetchFolders(),
+	]).catch((err) => {
 		console.error(err)
 		toast.error('Could not load spaces')
 	})

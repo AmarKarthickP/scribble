@@ -1,0 +1,87 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-22 16:45:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "space",
+  "share_type",
+  "user",
+  "role",
+  "permission"
+ ],
+ "fields": [
+  {
+   "fieldname": "space",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Space",
+   "options": "Scribble Space",
+   "reqd": 1
+  },
+  {
+   "default": "User",
+   "fieldname": "share_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Share Type",
+   "options": "User\nRole",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.share_type=='User'",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "User",
+   "options": "User"
+  },
+  {
+   "depends_on": "eval:doc.share_type=='Role'",
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Role",
+   "options": "Role"
+  },
+  {
+   "default": "View",
+   "fieldname": "permission",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Permission",
+   "options": "View\nComment\nEdit",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 16:45:00.000000",
+ "modified_by": "Administrator",
+ "module": "Scribble",
+ "name": "Scribble Share",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "All",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

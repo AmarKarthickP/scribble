@@ -23,6 +23,7 @@ def get_context_for_dev():
 
 def get_boot():
 	is_guest = frappe.session.user == "Guest"
+	settings = frappe.get_single("Scribble Settings")
 	return frappe._dict(
 		{
 			"frappe_version": frappe.__version__,
@@ -34,6 +35,11 @@ def get_boot():
 			"setup_complete": cint(frappe.get_system_settings("setup_complete")),
 			"sysdefaults": frappe.defaults.get_defaults() if not is_guest else {},
 			"has_app_permission": check_app_permission(),
+			"scribble_settings": {
+				"enable_public_sharing": bool(cint(settings.enable_public_sharing)),
+				"self_hosted_fonts_only": bool(cint(settings.self_hosted_fonts_only)),
+				"enable_realtime_cursors": bool(cint(settings.enable_realtime_cursors)),
+			},
 			"translated_doctypes": get_translated_doctypes() if not is_guest else {},
 			"translated_messages": get_messages_for_boot() if not is_guest else {},
 			"timezone": {

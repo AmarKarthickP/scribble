@@ -83,6 +83,15 @@
 					variant="outline"
 					theme="gray"
 					size="sm"
+					icon="lucide-history"
+					tooltip="Version History"
+					aria-label="Version History"
+					@click="isVersionDrawerOpen = true"
+				/>
+				<Button
+					variant="outline"
+					theme="gray"
+					size="sm"
 					icon="lucide-undo-2"
 					:disabled="!canvas.canUndo"
 					@click="canvas.undo()"
@@ -100,16 +109,16 @@
 					theme="gray"
 					size="sm"
 					label="Share"
-					icon-left="lucide-share-2"
-					@click="toast.info('Cloud sharing arrives in Phase 2.')"
+					:icon-left="spaceShare.isPublic ? 'lucide-globe' : 'lucide-share-2'"
+					@click="isShareOpen = true"
 				/>
 				<Button
 					variant="solid"
 					theme="gray"
 					size="sm"
-					label="Publish"
-					icon-left="lucide-upload"
-					@click="toast.info('Publishing & export arrive in Phase 2.')"
+					:label="spaceShare.status === 'Published' ? 'Published' : 'Publish'"
+					:icon-left="spaceShare.status === 'Published' ? 'lucide-check' : 'lucide-upload'"
+					@click="isPublishOpen = true"
 				/>
 			</div>
 		</div>
@@ -679,6 +688,9 @@
 			@toggle-theme="toggleTheme"
 			@open-shortcuts="isShortcutsOpen = true"
 			@open-templates="isTemplatesOpen = true"
+			@open-share="isShareOpen = true"
+			@open-publish="isPublishOpen = true"
+			@open-history="isVersionDrawerOpen = true"
 			@select-tool="(t) => (activeCanvasTool = t)"
 		/>
 
@@ -689,6 +701,33 @@
 		<TemplatesDialog
 			v-model:open="isTemplatesOpen"
 			mode="canvas"
+		/>
+
+		<!-- Share Dialog -->
+		<ShareDialog
+			v-model="isShareOpen"
+			:space-name="spaceName"
+			:title="canvas.meta.title"
+			:status="spaceShare.status"
+			:is-public="spaceShare.isPublic"
+			:share-token="spaceShare.shareToken"
+			@updated="onShareUpdated"
+		/>
+
+		<!-- Publish & Export Dialog -->
+		<PublishDialog
+			v-model="isPublishOpen"
+			:space-name="spaceName"
+			:status="spaceShare.status"
+			:is-public="spaceShare.isPublic"
+			:share-token="spaceShare.shareToken"
+			@updated="onPublishUpdated"
+		/>
+
+		<!-- Version History Drawer -->
+		<VersionDrawer
+			v-model="isVersionDrawerOpen"
+			:space-name="spaceName"
 		/>
 	</div>
 </template>
@@ -712,8 +751,11 @@ import SpaceCanvas from '@/canvas/SpaceCanvas.vue'
 import type { SceneDocument, ThemeMode, ToolId } from '@/canvas/types'
 import CommandPalette from '@/components/CommandPalette.vue'
 import FormatPanel from '@/components/FormatPanel.vue'
+import PublishDialog from '@/components/PublishDialog.vue'
+import ShareDialog from '@/components/ShareDialog.vue'
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
 import TemplatesDialog from '@/components/TemplatesDialog.vue'
+import VersionDrawer from '@/components/VersionDrawer.vue'
 import { openSettings } from '@/composables/useSettingsDialog'
 import { FADE_DURATION_MS, prefersReducedMotion, useSpaceTransition } from '@/composables/useSpaceTransition'
 import {
@@ -1050,6 +1092,39 @@ const groupedConnectors = computed(() => {
 		.filter((group) => group.connectors.length > 0)
 })
 
+const isShareOpen = ref(false)
+const isPublishOpen = ref(false)
+const isVersionDrawerOpen = ref(false)
+const spaceShare = reactive<{
+	status: 'Draft' | 'Published'
+	isPublic: boolean
+	shareToken: string | null
+}>({
+	status: 'Draft',
+	isPublic: false,
+	shareToken: null,
+})
+
+function onShareUpdated(payload: {
+	is_public: 0 | 1
+	share_token: string
+	status?: 'Draft' | 'Published'
+}) {
+	spaceShare.isPublic = Boolean(payload.is_public)
+	spaceShare.shareToken = payload.share_token
+	if (payload.status) spaceShare.status = payload.status
+}
+
+function onPublishUpdated(payload: {
+	status: 'Draft' | 'Published'
+	is_public: 0 | 1
+	share_token: string
+}) {
+	spaceShare.status = payload.status
+	spaceShare.isPublic = Boolean(payload.is_public)
+	spaceShare.shareToken = payload.share_token
+}
+
 async function loadCurrentSpace(id: string) {
 	if (!id) {
 		router.replace({ name: 'Home' })
@@ -1057,6 +1132,9 @@ async function loadCurrentSpace(id: string) {
 	}
 	try {
 		const doc = await spacesStore.getSpace(id)
+		spaceShare.status = doc.status
+		spaceShare.isPublic = Boolean(doc.is_public)
+		spaceShare.shareToken = doc.share_token ?? null
 		let parsed: SceneDocument | null = null
 		if (doc.scene_json) {
 			try {

@@ -16,6 +16,20 @@ const routes: RouteRecordRaw[] = [
     props: true,
   },
   {
+    path: '/share/:token',
+    name: 'Shared Space',
+    component: () => import('@/pages/SharedSpace.vue'),
+    props: true,
+    meta: { public: true },
+  },
+  {
+    path: '/view/:token',
+    name: 'Public View',
+    component: () => import('@/pages/SharedSpace.vue'),
+    props: true,
+    meta: { public: true },
+  },
+  {
     path: '/not-permitted',
     name: 'Not Permitted',
     component: NotPermitted,
