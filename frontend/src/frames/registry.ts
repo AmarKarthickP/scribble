@@ -4,7 +4,7 @@ const DEFAULT_FRAME_STYLE: FrameProperties = {
 	fill: '#FFFFFF',
 	stroke: 'currentColor',
 	strokeWidth: 1.5,
-	cornerRadius: 2,
+	cornerRadius: 8,
 }
 
 export const frameCategories: { id: FrameCategory; label: string }[] = [
@@ -98,7 +98,7 @@ export const frames: FrameDefinition[] = [
 		variant: 'browser',
 		size: { width: 1440, height: 900 },
 		keywords: ['web', 'browser', 'desktop', 'monitor'],
-		defaultProperties: { ...DEFAULT_FRAME_STYLE, cornerRadius: 3 },
+		defaultProperties: { ...DEFAULT_FRAME_STYLE, cornerRadius: 10 },
 	},
 	{
 		type: 'frame-laptop',
@@ -108,7 +108,7 @@ export const frames: FrameDefinition[] = [
 		variant: 'browser',
 		size: { width: 1280, height: 800 },
 		keywords: ['web', 'laptop', 'macbook', 'screen'],
-		defaultProperties: { ...DEFAULT_FRAME_STYLE, cornerRadius: 3 },
+		defaultProperties: { ...DEFAULT_FRAME_STYLE, cornerRadius: 10 },
 	},
 	{
 		type: 'frame-tablet',
@@ -118,7 +118,7 @@ export const frames: FrameDefinition[] = [
 		variant: 'tablet',
 		size: { width: 768, height: 1024 },
 		keywords: ['tablet', 'ipad', 'device'],
-		defaultProperties: { ...DEFAULT_FRAME_STYLE, cornerRadius: 4 },
+		defaultProperties: { ...DEFAULT_FRAME_STYLE, cornerRadius: 12 },
 	},
 	{
 		type: 'frame-mobile',
@@ -128,7 +128,7 @@ export const frames: FrameDefinition[] = [
 		variant: 'mobile',
 		size: { width: 390, height: 844 },
 		keywords: ['phone', 'mobile', 'ios', 'android'],
-		defaultProperties: { ...DEFAULT_FRAME_STYLE, cornerRadius: 4 },
+		defaultProperties: { ...DEFAULT_FRAME_STYLE, cornerRadius: 16 },
 	},
 
 	// Social

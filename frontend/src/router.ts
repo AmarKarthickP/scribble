@@ -13,11 +13,13 @@ const routes: RouteRecordRaw[] = [
     path: '/not-permitted',
     name: 'Not Permitted',
     component: NotPermitted,
+    meta: { public: true },
   },
   {
     path: '/:invalidpath(.*)*',
     name: 'Invalid Page',
     component: () => import('@/pages/InvalidPage.vue'),
+    meta: { public: true },
   },
 ]
 
@@ -26,40 +28,38 @@ const router = createRouter({
   routes,
 })
 
-// router.beforeEach(async (to) => {
-//   const { isLoggedIn } = sessionStore()
-//   const { users, hasAccess } = usersStore()
+router.beforeEach(async (to) => {
+  if (to.meta.public) return true
 
-//   if (!isLoggedIn) {
-//     window.location.href = '/login?redirect-to=/scribble'
-//     return false
-//   }
+  const { isLoggedIn } = sessionStore()
+  const { users, hasAccess } = usersStore()
 
-//   if (!users.fetched) {
-//     try {
-//       await users.fetch()
-//     } catch (error) {
-//       const excType = (error as { exc_type?: string })?.exc_type
-//       if (excType === 'PermissionError') {
-//         if (to.name !== 'Not Permitted') {
-//           return { name: 'Not Permitted' }
-//         }
-//         return true
-//       }
-//       console.error('Error loading users', error)
-//       return false
-//     }
-//   }
+  if (!isLoggedIn) {
+    window.location.href = `/login?redirect-to=${encodeURIComponent(to.fullPath === '/' ? '/scribble' : `/scribble${to.fullPath}`)}`
+    return false
+  }
 
-//   if (to.name !== 'Not Permitted' && !hasAccess()) {
-//     return { name: 'Not Permitted' }
-//   }
+  if (!users.fetched) {
+    try {
+      await users.fetch()
+    } catch (error) {
+      const excType = (error as { exc_type?: string })?.exc_type
+      if (excType === 'PermissionError') {
+        if (to.name !== 'Not Permitted') {
+          return { name: 'Not Permitted' }
+        }
+        return true
+      }
+      console.error('Error loading users', error)
+      return true
+    }
+  }
 
-//   if (to.name === 'Not Permitted' && hasAccess()) {
-//     return { name: 'Home' }
-//   }
+  if (to.name !== 'Not Permitted' && users.data?.length && !hasAccess()) {
+    return { name: 'Not Permitted' }
+  }
 
-//   return true
-// })
+  return true
+})
 
 export default router

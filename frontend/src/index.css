@@ -1,5 +1,20 @@
 @import 'frappe-ui/style.css';
 
+:root {
+  --scribble-canvas-bg: transparent;
+  --scribble-grid-dot: rgb(115 115 115 / 0.25);
+  --scribble-grid-line: rgb(115 115 115 / 0.14);
+  --scribble-marker-fill: #ffffff;
+}
+
+.dark,
+[data-theme='dark'] {
+  --scribble-canvas-bg: transparent;
+  --scribble-grid-dot: rgb(255 255 255 / 0.18);
+  --scribble-grid-line: rgb(255 255 255 / 0.08);
+  --scribble-marker-fill: #1c1c1f;
+}
+
 /* Keep nested Reka menus above frappe-ui Popover content (z-[100]) */
 .menu-content {
   z-index: 101;

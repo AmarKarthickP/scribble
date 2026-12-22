@@ -1,588 +1,928 @@
 <template>
-	<div class="fixed inset-0 w-screen h-screen overflow-hidden bg-surface-base bg-dot-grid">
+	<div
+		class="fixed inset-0 w-screen h-screen overflow-hidden bg-surface-base"
+		:class="{ dark: canvas.meta.theme === 'dark' }"
+	>
 		<!-- Canvas -->
-		<SpaceCanvas :tool="activeCavasToolBarTab" />
+		<SpaceCanvas
+			v-model:tool="activeCanvasTool"
+			@open-command-palette="isCommandPaletteOpen = true"
+			@open-shortcuts="isShortcutsOpen = true"
+			@exit-zen="isZenMode = false"
+		/>
 
-		<!-- Navbar -->
-		<div class="fixed top-0 inset-x-0 z-20 p-4 flex items-center justify-between pointer-events-none">
-			<div class="flex items-center gap-5 pointer-events-auto">
-				<img src="../../../scribble/public/images/arrow+text-horizontal.png" alt="" class="h-10" />
+		<!-- Navbar (slides up in Zen Mode) -->
+		<div
+			class="fixed top-0 inset-x-0 z-20 p-4 flex items-center justify-between pointer-events-none transition-all duration-500 ease-in-out"
+			:class="isZenMode ? '-translate-y-full opacity-0' : 'translate-y-0 opacity-100'"
+		>
+			<div
+				class="flex items-center gap-5"
+				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+			>
+				<img
+					:src="logoUrl"
+					alt=""
+					class="h-10"
+				/>
 				<div>
-					<Breadcrumbs :items="[
-						{ label: 'Space' },
-						{ label: 'Untitled' },
-					]" />
+					<Breadcrumbs
+						:items="[
+							{ label: 'Space' },
+							{ label: canvas.meta.title },
+						]"
+					/>
 				</div>
 			</div>
-			<div class="flex gap-3 items-center pointer-events-auto">
-				<Button v-if="!isSaved" variant="outline" theme="gray" size="sm" icon="lucide-save"
-					@click="toggleSave" />
-				<Button v-else variant="outline" theme="gray" size="sm" icon="lucide-save-check" @click="toggleSave" />
-				<Button variant="outline" theme="gray" size="sm" icon="lucide-undo-2"
-					:disabled="!canvas.canUndo" @click="canvas.undo()" />
-				<Button variant="outline" theme="gray" size="sm" icon="lucide-redo-2"
-					:disabled="!canvas.canRedo" @click="canvas.redo()" />
-				<Button variant="subtle" theme="gray" size="sm" label="Share" icon-left="lucide-share-2" />
-				<Button variant="solid" theme="gray" size="sm" label="Publish" icon-left="lucide-upload" />
+			<div
+				class="flex gap-3 items-center"
+				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+			>
+				<Button
+					v-if="canvas.isDirty"
+					variant="outline"
+					theme="gray"
+					size="sm"
+					icon="lucide-save"
+					@click="handleSave"
+				/>
+				<Button
+					v-else
+					variant="outline"
+					theme="gray"
+					size="sm"
+					icon="lucide-save-check"
+					@click="handleSave"
+				/>
+				<Button
+					variant="outline"
+					theme="gray"
+					size="sm"
+					icon="lucide-undo-2"
+					:disabled="!canvas.canUndo"
+					@click="canvas.undo()"
+				/>
+				<Button
+					variant="outline"
+					theme="gray"
+					size="sm"
+					icon="lucide-redo-2"
+					:disabled="!canvas.canRedo"
+					@click="canvas.redo()"
+				/>
+				<Button
+					variant="subtle"
+					theme="gray"
+					size="sm"
+					label="Share"
+					icon-left="lucide-share-2"
+					@click="toast.info('Cloud sharing arrives in Phase 2.')"
+				/>
+				<Button
+					variant="solid"
+					theme="gray"
+					size="sm"
+					label="Publish"
+					icon-left="lucide-upload"
+					@click="toast.info('Publishing & export arrive in Phase 2.')"
+				/>
 			</div>
 		</div>
 
-		<!-- Primary Sidebar -->
-		<div class="fixed left-4 top-[4.5rem] bottom-4 z-20 flex flex-col justify-between items-start pointer-events-none">
-			<div ref="sidebarRef" class="flex flex-col gap-3 items-center pt-10 pointer-events-auto">
-					<Button variant="subtle" theme="gray" size="md" icon="lucide-layout-template" tooltip="Templates" />
-					<Popover v-model:open="isFramesPopoverOpen" trigger="manual" side="right" align="start"
-						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
-						<template #trigger>
-							<div @mouseenter="openFramesPopover" @mouseleave="scheduleCloseFramesPopover">
-								<Button variant="subtle" theme="gray" size="md" icon="lucide-frame"
-									aria-label="Frames" />
+		<!-- Primary Sidebar (slides left in Zen Mode) -->
+		<div
+			class="fixed left-4 top-[4.5rem] bottom-4 z-20 flex flex-col justify-between items-start pointer-events-none transition-all duration-500 ease-in-out"
+			:class="isZenMode ? '-translate-x-[calc(100%+2rem)] opacity-0' : 'translate-x-0 opacity-100'"
+		>
+			<div
+				ref="sidebarRef"
+				class="flex flex-col gap-3 items-center pt-10"
+				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+			>
+				<Button
+					variant="subtle"
+					theme="gray"
+					size="md"
+					icon="lucide-layout-template"
+					tooltip="Templates"
+					@click="toast.info('Templates arrive in Phase 4.')"
+				/>
+				<Popover
+					v-model:open="openPopover.frames"
+					trigger="manual"
+					side="right"
+					align="start"
+					:offset="12"
+					:collision-padding="16"
+					:reference="sidebarRef ?? undefined"
+				>
+					<template #trigger>
+						<div
+							@mouseenter="showPopover('frames')"
+							@mouseleave="scheduleClosePopover('frames')"
+						>
+							<Button
+								variant="subtle"
+								theme="gray"
+								size="md"
+								icon="lucide-frame"
+								aria-label="Frames"
+							/>
+						</div>
+					</template>
+					<template #default="{ close }">
+						<div
+							class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
+							@mouseenter="cancelClosePopover('frames')"
+							@mouseleave="scheduleClosePopover('frames')"
+						>
+							<div class="flex justify-between items-center shrink-0">
+								<h1 class="text-ink-gray-5 text-md font-medium">Frames</h1>
+								<div class="flex gap-1">
+									<Button
+										variant="ghost"
+										theme="gray"
+										size="sm"
+										icon="lucide-x"
+										class="!text-ink-gray-6"
+										@click="close"
+									/>
+								</div>
 							</div>
-						</template>
-						<template #default="{ close }">
-							<div class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
-								@mouseenter="cancelCloseFramesPopover" @mouseleave="scheduleCloseFramesPopover">
-								<div class="flex justify-between items-center shrink-0">
-									<h1 class="text-ink-gray-5 text-md font-medium">Frames</h1>
-									<div class="flex gap-1">
-										<Button variant="ghost" theme="gray" size="sm" icon="lucide-x"
-											class="!text-ink-gray-6" @click="close" />
+							<TextInput
+								v-model="framesSearchQuery"
+								variant="outline"
+								type="search"
+								placeholder="Search frames"
+								aria-label="Search frames"
+								class="w-full shrink-0"
+							>
+								<template #prefix>
+									<span
+										class="lucide-search size-4 text-ink-gray-5"
+										aria-hidden="true"
+									/>
+								</template>
+							</TextInput>
+							<!-- Categorized Frames -->
+							<div
+								v-if="groupedFrames.length"
+								class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4"
+							>
+								<div
+									v-for="group in groupedFrames"
+									:key="group.id"
+									class="space-y-2"
+								>
+									<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
+									<div class="grid grid-cols-2 gap-2">
+										<button
+											v-for="frame in group.frames"
+											:key="frame.type"
+											type="button"
+											:aria-label="frame.label"
+											class="flex flex-col items-center gap-1 p-2 rounded-4 hover:bg-surface-gray-2 transition-colors cursor-pointer"
+											@click="handleAddFrame(frame, close)"
+										>
+											<div class="w-16 h-11 flex items-center justify-center text-ink-gray-5">
+												<FrameRenderer :frame="frame" />
+											</div>
+											<span class="text-xs font-medium text-ink-gray-7 truncate w-full text-center">
+												{{ frame.label }}
+											</span>
+											<span class="text-[10px] text-ink-gray-5 leading-none">
+												{{ frame.subtitle }}
+											</span>
+										</button>
 									</div>
 								</div>
-								<TextInput v-model="framesSearchQuery" variant="outline" type="search"
-									placeholder="Search frames" aria-label="Search frames" class="w-full shrink-0">
-									<template #prefix>
-										<span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
-									</template>
-								</TextInput>
-								<!-- Categorized Frames -->
-								<div v-if="groupedFrames.length"
-									class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
-									<div v-for="group in groupedFrames" :key="group.id" class="space-y-2">
-										<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
-										<div class="grid grid-cols-2 gap-2">
-											<button v-for="frame in group.frames" :key="frame.type" type="button"
-												:aria-label="frame.label"
-												class="flex flex-col items-center gap-1 p-2 rounded-4 hover:bg-surface-gray-2 transition-colors cursor-pointer"
-												@click="handleAddFrame(frame, close)">
-												<div class="w-16 h-11 flex items-center justify-center text-ink-gray-5">
-													<FrameRenderer :frame="frame" />
+							</div>
+							<p
+								v-else
+								class="text-xs text-ink-gray-5 text-center py-4 shrink-0"
+							>
+								No frames found
+							</p>
+						</div>
+					</template>
+				</Popover>
+				<Popover
+					v-model:open="openPopover.shapes"
+					trigger="manual"
+					side="right"
+					align="start"
+					:offset="12"
+					:collision-padding="16"
+					:reference="sidebarRef ?? undefined"
+				>
+					<template #trigger>
+						<div
+							@mouseenter="showPopover('shapes')"
+							@mouseleave="scheduleClosePopover('shapes')"
+						>
+							<Button
+								variant="subtle"
+								theme="gray"
+								size="md"
+								icon="lucide-shapes"
+								aria-label="Shapes"
+							/>
+						</div>
+					</template>
+					<template #default="{ close }">
+						<div
+							class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
+							@mouseenter="cancelClosePopover('shapes')"
+							@mouseleave="scheduleClosePopover('shapes')"
+						>
+							<div class="flex justify-between items-center shrink-0">
+								<h1 class="text-ink-gray-5 text-md font-medium">Shapes</h1>
+								<div class="flex gap-1">
+									<Button
+										variant="ghost"
+										theme="gray"
+										size="sm"
+										icon="lucide-x"
+										class="!text-ink-gray-6"
+										@click="close"
+									/>
+								</div>
+							</div>
+							<TextInput
+								v-model="shapesSearchQuery"
+								variant="outline"
+								type="search"
+								placeholder="Search shapes"
+								aria-label="Search shapes"
+								class="w-full shrink-0"
+							>
+								<template #prefix>
+									<span
+										class="lucide-search size-4 text-ink-gray-5"
+										aria-hidden="true"
+									/>
+								</template>
+							</TextInput>
+							<!-- Categorized Shapes -->
+							<div
+								v-if="groupedShapes.length"
+								class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4"
+							>
+								<div
+									v-for="group in groupedShapes"
+									:key="group.id"
+									class="space-y-2"
+								>
+									<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
+									<div class="grid grid-cols-4 gap-2">
+										<Tooltip
+											v-for="shape in group.shapes"
+											:key="shape.type"
+											:text="shape.label"
+											side="bottom"
+											:hover-delay="200"
+										>
+											<button
+												type="button"
+												:aria-label="shape.label"
+												class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer"
+												@click="handleAddShape(shape, close)"
+											>
+												<!-- Shape Preview -->
+												<div class="w-10 h-9 flex items-center justify-center text-ink-gray-5">
+													<ShapeRenderer :shape="shape" />
 												</div>
-												<span class="text-xs font-medium text-ink-gray-7 truncate w-full text-center">
-													{{ frame.label }}
-												</span>
-												<span class="text-[10px] text-ink-gray-5 leading-none">
-													{{ frame.subtitle }}
-												</span>
 											</button>
-										</div>
+										</Tooltip>
 									</div>
 								</div>
-								<p v-else class="text-xs text-ink-gray-5 text-center py-4 shrink-0">
-									No frames found
-								</p>
 							</div>
-						</template>
-					</Popover>
-					<Popover v-model:open="isShapesPopoverOpen" trigger="manual" side="right" align="start"
-						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
-						<template #trigger>
-							<div @mouseenter="openShapesPopover" @mouseleave="scheduleCloseShapesPopover">
-								<Button variant="subtle" theme="gray" size="md" icon="lucide-shapes"
-									aria-label="Shapes" />
+							<p
+								v-else
+								class="text-xs text-ink-gray-5 text-center py-4 shrink-0"
+							>
+								No shapes found
+							</p>
+						</div>
+					</template>
+				</Popover>
+				<Popover
+					v-model:open="openPopover.text"
+					trigger="manual"
+					side="right"
+					align="start"
+					:offset="12"
+					:collision-padding="16"
+					:reference="sidebarRef ?? undefined"
+				>
+					<template #trigger>
+						<div
+							@mouseenter="showPopover('text')"
+							@mouseleave="scheduleClosePopover('text')"
+						>
+							<Button
+								variant="subtle"
+								theme="gray"
+								size="md"
+								icon="lucide-a-large-small"
+								aria-label="Text"
+							/>
+						</div>
+					</template>
+					<template #default="{ close }">
+						<div
+							class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
+							@mouseenter="cancelClosePopover('text')"
+							@mouseleave="scheduleClosePopover('text')"
+						>
+							<div class="flex justify-between items-center shrink-0">
+								<h1 class="text-ink-gray-5 text-md font-medium">Text</h1>
+								<div class="flex gap-1">
+									<Button
+										variant="ghost"
+										theme="gray"
+										size="sm"
+										icon="lucide-x"
+										class="!text-ink-gray-6"
+										@click="close"
+									/>
+								</div>
 							</div>
-						</template>
-						<template #default="{ close }">
-							<div class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
-								@mouseenter="cancelCloseShapesPopover" @mouseleave="scheduleCloseShapesPopover">
-								<div class="flex justify-between items-center shrink-0">
-									<h1 class="text-ink-gray-5 text-md font-medium">Shapes</h1>
-									<div class="flex gap-1">
-										<Button variant="ghost" theme="gray" size="sm" icon="lucide-x"
-											class="!text-ink-gray-6" @click="close" />
+							<TextInput
+								v-model="textSearchQuery"
+								variant="outline"
+								type="search"
+								placeholder="Search text styles"
+								aria-label="Search text styles"
+								class="w-full shrink-0"
+							>
+								<template #prefix>
+									<span
+										class="lucide-search size-4 text-ink-gray-5"
+										aria-hidden="true"
+									/>
+								</template>
+							</TextInput>
+							<!-- Categorized Text Presets -->
+							<div
+								v-if="groupedTextPresets.length"
+								class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4"
+							>
+								<div
+									v-for="group in groupedTextPresets"
+									:key="group.id"
+									class="space-y-1.5"
+								>
+									<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
+									<div class="flex flex-col gap-1">
+										<button
+											v-for="preset in group.presets"
+											:key="preset.type"
+											type="button"
+											:aria-label="preset.label"
+											class="w-full text-left px-2 py-1.5 rounded-4 text-ink-gray-7 hover:bg-surface-gray-2 transition-colors cursor-pointer"
+											@click="handleAddText(preset, close)"
+										>
+											<TextRenderer :preset="preset" />
+										</button>
 									</div>
 								</div>
-								<TextInput v-model="shapesSearchQuery" variant="outline" type="search"
-									placeholder="Search shapes" aria-label="Search shapes" class="w-full shrink-0">
-									<template #prefix>
-										<span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
-									</template>
-								</TextInput>
-								<!-- Categorized Shapes -->
-								<div v-if="groupedShapes.length" class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
-									<div v-for="group in groupedShapes" :key="group.id" class="space-y-2">
-										<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
-										<div class="grid grid-cols-4 gap-2">
-											<Tooltip v-for="shape in group.shapes" :key="shape.type" :text="shape.label" side="bottom"
-												:hover-delay="200">
-												<button type="button" :aria-label="shape.label"
-													class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer"
-													@click="handleAddShape(shape, close)">
-													<!-- Shape Preview -->
-													<div class="w-10 h-9 flex items-center justify-center text-ink-gray-5">
-														<ShapeRenderer :shape="shape" />
-													</div>
-												</button>
-											</Tooltip>
-										</div>
-									</div>
-								</div>
-								<p v-else class="text-xs text-ink-gray-5 text-center py-4 shrink-0">
-									No shapes found
-								</p>
 							</div>
-
-						</template>
-					</Popover>
-					<Popover v-model:open="isTextPopoverOpen" trigger="manual" side="right" align="start"
-						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
-						<template #trigger>
-							<div @mouseenter="openTextPopover" @mouseleave="scheduleCloseTextPopover">
-								<Button variant="subtle" theme="gray" size="md" icon="lucide-a-large-small"
-									aria-label="Text" />
-							</div>
-						</template>
-						<template #default="{ close }">
-							<div class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
-								@mouseenter="cancelCloseTextPopover" @mouseleave="scheduleCloseTextPopover">
-								<div class="flex justify-between items-center shrink-0">
-									<h1 class="text-ink-gray-5 text-md font-medium">Text</h1>
-									<div class="flex gap-1">
-										<Button variant="ghost" theme="gray" size="sm" icon="lucide-x"
-											class="!text-ink-gray-6" @click="close" />
-									</div>
+							<p
+								v-else
+								class="text-xs text-ink-gray-5 text-center py-4 shrink-0"
+							>
+								No text styles found
+							</p>
+						</div>
+					</template>
+				</Popover>
+				<Popover
+					v-model:open="openPopover.connectors"
+					trigger="manual"
+					side="right"
+					align="start"
+					:offset="12"
+					:collision-padding="16"
+					:reference="sidebarRef ?? undefined"
+				>
+					<template #trigger>
+						<div
+							@mouseenter="showPopover('connectors')"
+							@mouseleave="scheduleClosePopover('connectors')"
+						>
+							<Button
+								variant="subtle"
+								theme="gray"
+								size="md"
+								icon="lucide-arrow-right"
+								aria-label="Connectors"
+							/>
+						</div>
+					</template>
+					<template #default="{ close }">
+						<div
+							class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
+							@mouseenter="cancelClosePopover('connectors')"
+							@mouseleave="scheduleClosePopover('connectors')"
+						>
+							<div class="flex justify-between items-center shrink-0">
+								<h1 class="text-ink-gray-5 text-md font-medium">Connectors</h1>
+								<div class="flex gap-1">
+									<Button
+										variant="ghost"
+										theme="gray"
+										size="sm"
+										icon="lucide-x"
+										class="!text-ink-gray-6"
+										@click="close"
+									/>
 								</div>
-								<TextInput v-model="textSearchQuery" variant="outline" type="search"
-									placeholder="Search text styles" aria-label="Search text styles"
-									class="w-full shrink-0">
-									<template #prefix>
-										<span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
-									</template>
-								</TextInput>
-								<!-- Categorized Text Presets -->
-								<div v-if="groupedTextPresets.length"
-									class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
-									<div v-for="group in groupedTextPresets" :key="group.id" class="space-y-1.5">
-										<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
-										<div class="flex flex-col gap-1">
-											<button v-for="preset in group.presets" :key="preset.type" type="button"
-												:aria-label="preset.label"
-												class="w-full text-left px-2 py-1.5 rounded-4 text-ink-gray-7 hover:bg-surface-gray-2 transition-colors cursor-pointer"
-												@click="handleAddText(preset, close)">
-												<TextRenderer :preset="preset" />
+							</div>
+							<TextInput
+								v-model="connectorsSearchQuery"
+								variant="outline"
+								type="search"
+								placeholder="Search connectors"
+								aria-label="Search connectors"
+								class="w-full shrink-0"
+							>
+								<template #prefix>
+									<span
+										class="lucide-search size-4 text-ink-gray-5"
+										aria-hidden="true"
+									/>
+								</template>
+							</TextInput>
+							<!-- Categorized Connectors -->
+							<div
+								v-if="groupedConnectors.length"
+								class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4"
+							>
+								<div
+									v-for="group in groupedConnectors"
+									:key="group.id"
+									class="space-y-2"
+								>
+									<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
+									<div class="grid grid-cols-4 gap-2">
+										<Tooltip
+											v-for="connector in group.connectors"
+											:key="connector.type"
+											:text="connector.label"
+											side="bottom"
+											:hover-delay="200"
+										>
+											<button
+												type="button"
+												:aria-label="connector.label"
+												class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer"
+												@click="handleAddConnector(connector, close)"
+											>
+												<!-- Connector Preview -->
+												<div class="w-10 h-8 flex items-center justify-center text-ink-gray-5">
+													<ConnectorRenderer :connector="connector" />
+												</div>
 											</button>
-										</div>
+										</Tooltip>
 									</div>
 								</div>
-								<p v-else class="text-xs text-ink-gray-5 text-center py-4 shrink-0">
-									No text styles found
-								</p>
 							</div>
-						</template>
-					</Popover>
-					<Popover v-model:open="isConnectorsPopoverOpen" trigger="manual" side="right" align="start"
-						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
-						<template #trigger>
-							<div @mouseenter="openConnectorsPopover" @mouseleave="scheduleCloseConnectorsPopover">
-								<Button variant="subtle" theme="gray" size="md" icon="lucide-arrow-right"
-									aria-label="Connectors" />
-							</div>
-						</template>
-						<template #default="{ close }">
-							<div class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
-								@mouseenter="cancelCloseConnectorsPopover" @mouseleave="scheduleCloseConnectorsPopover">
-								<div class="flex justify-between items-center shrink-0">
-									<h1 class="text-ink-gray-5 text-md font-medium">Connectors</h1>
-									<div class="flex gap-1">
-										<Button variant="ghost" theme="gray" size="sm" icon="lucide-x"
-											class="!text-ink-gray-6" @click="close" />
-									</div>
-								</div>
-								<TextInput v-model="connectorsSearchQuery" variant="outline" type="search"
-									placeholder="Search connectors" aria-label="Search connectors"
-									class="w-full shrink-0">
-									<template #prefix>
-										<span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
-									</template>
-								</TextInput>
-								<!-- Categorized Connectors -->
-								<div v-if="groupedConnectors.length"
-									class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
-									<div v-for="group in groupedConnectors" :key="group.id" class="space-y-2">
-										<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
-										<div class="grid grid-cols-4 gap-2">
-											<Tooltip v-for="connector in group.connectors" :key="connector.type"
-												:text="connector.label" side="bottom" :hover-delay="200">
-												<button type="button" :aria-label="connector.label"
-													class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer"
-													@click="handleAddConnector(connector, close)">
-													<!-- Connector Preview -->
-													<div class="w-10 h-8 flex items-center justify-center text-ink-gray-5">
-														<ConnectorRenderer :connector="connector" />
-													</div>
-												</button>
-											</Tooltip>
-										</div>
-									</div>
-								</div>
-								<p v-else class="text-xs text-ink-gray-5 text-center py-4 shrink-0">
-									No connectors found
-								</p>
-							</div>
-						</template>
-					</Popover>
-					<Button disabled variant="subtle" theme="gray" size="md" icon="lucide-cloud-upload" tooltip="In Progress" />
-					<Button disabled variant="subtle" theme="gray" size="md" icon="lucide-code-xml" tooltip="In Progress" />
-				</div>
-				<div class="flex flex-col gap-3 items-center pointer-events-auto">
-					<Button variant="subtle" theme="gray" size="md" icon="lucide-settings" />
-					<Avatar src="../assets/people/amar-karthick-p.png" label="Amar Karthick P" size="xl" theme="blue" />
-				</div>
+							<p
+								v-else
+								class="text-xs text-ink-gray-5 text-center py-4 shrink-0"
+							>
+								No connectors found
+							</p>
+						</div>
+					</template>
+				</Popover>
+				<Button
+					disabled
+					variant="subtle"
+					theme="gray"
+					size="md"
+					icon="lucide-cloud-upload"
+					tooltip="In Progress"
+				/>
+				<Button
+					disabled
+					variant="subtle"
+					theme="gray"
+					size="md"
+					icon="lucide-code-xml"
+					tooltip="In Progress"
+				/>
+			</div>
+			<div
+				class="flex flex-col gap-3 items-center"
+				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+			>
+				<Button
+					variant="subtle"
+					theme="gray"
+					size="md"
+					icon="lucide-settings"
+					tooltip="Shortcuts & Commands (Ctrl+K)"
+					@click="isShortcutsOpen = true"
+				/>
+				<Avatar
+					:image="currentUserAvatar"
+					:label="currentUser.full_name"
+					size="xl"
+					theme="blue"
+				/>
+			</div>
 		</div>
 
-		<!-- Bottom Canvas Toolbar -->
-		<div class="fixed bottom-4 left-16 right-[17rem] z-20 flex justify-between items-center pointer-events-none">
-			<div class="flex gap-3 items-center pointer-events-auto">
-				<Button variant="subtle" theme="gray" size="md" icon="lucide-maximize" tooltip="Full Screen" />
+		<!-- Bottom Canvas Toolbar (slides down in Zen Mode) -->
+		<div
+			class="fixed bottom-4 left-16 z-20 flex justify-between items-center pointer-events-none transition-all duration-500 ease-in-out"
+			:class="[
+				isFormatPanelOpen ? 'right-[17rem]' : 'right-4',
+				isZenMode ? 'translate-y-[calc(100%+2rem)] opacity-0' : 'translate-y-0 opacity-100',
+			]"
+		>
+			<div
+				class="flex gap-3 items-center"
+				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+			>
+				<Button
+					variant="subtle"
+					theme="gray"
+					size="md"
+					:icon="isFullscreen ? 'lucide-minimize' : 'lucide-maximize'"
+					tooltip="Full Screen"
+					@click="toggleFullscreen"
+				/>
 				<div class="w-32 bg-surface-gray-3 rounded-4 p-2">
-					<Slider :min="0" :max="100" value=80 tooltip="Zoom" />
+					<Slider
+						:min="10"
+						:max="400"
+						:step="5"
+						:model-value="[zoomPercent]"
+						:tooltip="`Zoom ${zoomPercent}%`"
+						@update:model-value="onZoomSlider"
+					/>
 				</div>
-				<Button variant="subtle" theme="gray" size="md" icon="lucide-map" tooltip="Mini Map" />
+				<Button
+					variant="subtle"
+					theme="gray"
+					size="md"
+					icon="lucide-map"
+					tooltip="Mini Map"
+					@click="toast.info('Mini Map arrives in Phase 3.')"
+				/>
 			</div>
-			<div class="pointer-events-auto">
-				<TabButtons v-model="activeCavasToolBarTab" :options="cavasToolBarTab" variant="subtle" size="md" />
+			<div :class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'">
+				<TabButtons
+					v-model="activeCanvasTool"
+					:options="canvasToolTabs"
+					variant="subtle"
+					size="md"
+				/>
 			</div>
-			<div class="flex gap-3 pointer-events-auto">
-				<Button variant="subtle" theme="gray" size="md" icon="lucide-layers" tooltip="Layers" />
-				<Button variant="subtle" theme="gray" size="md" icon="lucide-focus" tooltip="Zen Mode" />
+			<div
+				class="flex gap-3"
+				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+			>
+				<Button
+					v-if="!isFormatPanelOpen"
+					variant="subtle"
+					theme="gray"
+					size="md"
+					icon="lucide-panel-right-open"
+					tooltip="Show Format"
+					@click="isFormatPanelOpen = true"
+				/>
+				<Button
+					variant="subtle"
+					theme="gray"
+					size="md"
+					icon="lucide-layers"
+					tooltip="Layers"
+					@click="toast.info('Layers panel arrives in Phase 3.')"
+				/>
+				<Button
+					variant="subtle"
+					theme="gray"
+					size="md"
+					icon="lucide-focus"
+					tooltip="Zen Mode"
+					@click="isZenMode = true"
+				/>
 			</div>
 		</div>
 
-		<!-- Format -->
-		<div class="fixed top-[4.5rem] right-4 bottom-4 w-60 z-20 rounded-4 bg-surface-sidebar px-4 py-2 space-y-1 shadow-sm overflow-y-auto">
-			<div class="flex justify-between items-center">
-				<h1 class="text-ink-gray-5 text-md font-medium">Format</h1>
-				<div class="flex gap-1">
-					<Button variant="ghost" theme="gray" size="sm" icon="lucide-lock-keyhole-open" tooltip="Lock"
-						class="!text-ink-gray-6" />
-					<Button variant="ghost" theme="gray" size="sm" icon="lucide-panel-right-close" tooltip="Hide"
-						class="!text-ink-gray-6" />
-				</div>
+		<!-- Zen Mode Exit Pill -->
+		<Transition
+			enter-active-class="transition-all duration-500 ease-out"
+			enter-from-class="translate-y-4 opacity-0"
+			enter-to-class="translate-y-0 opacity-100"
+			leave-active-class="transition-all duration-300 ease-in"
+			leave-from-class="translate-y-0 opacity-100"
+			leave-to-class="translate-y-4 opacity-0"
+		>
+			<div
+				v-if="isZenMode"
+				class="fixed bottom-4 right-4 z-20 pointer-events-auto"
+			>
+				<Button
+					variant="subtle"
+					theme="gray"
+					size="sm"
+					icon="lucide-minimize-2"
+					tooltip="Exit Zen Mode (Esc)"
+					@click="isZenMode = false"
+				/>
 			</div>
-			<div class="flex items-center justify-center">
-				<TabButtons v-model="activePropertyTab" :options="propertyTabOptions" variant="underline" />
-			</div>
-			<div v-if="activePropertyTab === 'text'" class="pt-3 space-y-3">
-				<div class="space-y-1.5">
-					<label class="text-xs font-medium text-ink-gray-6">Font Family</label>
-					<Select v-model="selectedFontFamily" :options="fontSelectOptions" size="sm" variant="outline"
-						class="w-full" :style="{ fontFamily: resolveFontFamily(selectedFontFamily) }">
-						<template #item-label="{ item }">
-							<span class="truncate text-sm" :style="{ fontFamily: item.family }">
-								{{ item.label }}
-							</span>
-						</template>
-					</Select>
-				</div>
-			</div>
-		</div>
+		</Transition>
+
+		<!-- Format (slides right when hidden or in Zen Mode) -->
+		<FormatPanel
+			:requested-tab="requestedFormatTab"
+			:hidden="!isFormatPanelOpen || isZenMode"
+			@close="isFormatPanelOpen = false"
+			@set-theme="setTheme"
+		/>
+
+		<!-- Command Palette (Ctrl+K) -->
+		<CommandPalette
+			v-model="isCommandPaletteOpen"
+			@toggle-theme="toggleTheme"
+			@open-shortcuts="isShortcutsOpen = true"
+			@select-tool="(t) => (activeCanvasTool = t)"
+		/>
+
+		<!-- Keyboard Shortcuts Dialog (?) -->
+		<ShortcutsDialog v-model="isShortcutsOpen" />
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { Button, Avatar, Breadcrumbs, TabButtons, toast, Slider, Popover, TextInput, Tooltip, Select } from 'frappe-ui';
-import SpaceCanvas from '@/canvas/SpaceCanvas.vue';
-import { useCanvasStore } from '@/stores/canvas';
-import { ShapeRenderer, shapeCategories, shapes, type ShapeDefinition } from '@/shapes/registry';
-import { ConnectorRenderer, connectorCategories, connectors, type ConnectorDefinition } from '@/connectors/registry';
-import { DEFAULT_FONT_ID, TextRenderer, fonts, resolveFontFamily, textCategories, textPresets, type TextDefinition } from '@/text/registry';
-import { FrameRenderer, frameCategories, frames, type FrameDefinition } from '@/frames/registry';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import {
+	Avatar,
+	Breadcrumbs,
+	Button,
+	Popover,
+	Slider,
+	TabButtons,
+	TextInput,
+	Tooltip,
+	toast,
+	useColorScheme,
+} from 'frappe-ui'
+import defaultAvatar from '@/assets/people/amar-karthick-p.png'
+import SpaceCanvas from '@/canvas/SpaceCanvas.vue'
+import type { ThemeMode, ToolId } from '@/canvas/types'
+import CommandPalette from '@/components/CommandPalette.vue'
+import FormatPanel from '@/components/FormatPanel.vue'
+import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
+import {
+	ConnectorRenderer,
+	connectorCategories,
+	connectors,
+	type ConnectorDefinition,
+} from '@/connectors/registry'
+import {
+	FrameRenderer,
+	frameCategories,
+	frames,
+	type FrameDefinition,
+} from '@/frames/registry'
+import {
+	ShapeRenderer,
+	shapeCategories,
+	shapes,
+	type ShapeDefinition,
+} from '@/shapes/registry'
+import { useCanvasStore } from '@/stores/canvas'
+import { usersStore } from '@/stores/users'
+import {
+	TextRenderer,
+	textCategories,
+	textPresets,
+	type TextDefinition,
+} from '@/text/registry'
 
 const canvas = useCanvasStore()
+const users = usersStore()
+const { setColorScheme } = useColorScheme()
 
-// Property Tabs
-const activePropertyTab = ref('style')
-const propertyTabOptions = [
-	{ label: 'Style', value: 'style' },
-	{ label: 'Text', value: 'text' },
-	{ label: 'Arrange', value: 'arrange' },
-]
+const logoUrl = '/assets/scribble/images/arrow+text-horizontal.png'
 
-// Text Formatting
-const selectedFontFamily = ref(DEFAULT_FONT_ID)
-const fontSelectOptions = fonts.map((font) => ({
-	label: font.label,
-	value: font.id,
-	family: font.family,
-}))
-
-watch(
-	() => canvas.selectedItem,
-	(item) => {
-		if (item?.kind === 'text') {
-			selectedFontFamily.value = item.properties.fontFamily
-			activePropertyTab.value = 'text'
-		}
-	},
+const currentUser = computed(() => users.getUser('sessionUser'))
+const currentUserAvatar = computed(
+	() => currentUser.value.user_image || defaultAvatar,
 )
 
-watch(selectedFontFamily, (fontId) => {
-	if (
-		canvas.selectedItem?.kind === 'text' &&
-		canvas.selectedItem.properties.fontFamily !== fontId
-	) {
-		canvas.updateSelectedTextProperties({ fontFamily: fontId })
-	}
-})
-
-function handleAddFrame(frame: FrameDefinition, close: () => void) {
-	canvas.addFrame(frame)
-	activeCavasToolBarTab.value = 'select'
-	close()
-}
-
-function handleAddShape(shape: ShapeDefinition, close: () => void) {
-	canvas.addShape(shape)
-	activeCavasToolBarTab.value = 'select'
-	close()
-}
-
-function handleAddText(preset: TextDefinition, close: () => void) {
-	canvas.addText(preset, { fontFamily: selectedFontFamily.value })
-	activeCavasToolBarTab.value = 'select'
-	activePropertyTab.value = 'text'
-	close()
-}
-
-function handleAddConnector(connector: ConnectorDefinition, close: () => void) {
-	canvas.addConnector(connector)
-	activeCavasToolBarTab.value = 'select'
-	close()
-}
-
-// Canvas Tool Tabs
-const activeCavasToolBarTab = ref('select')
-const cavasToolBarTab = [
+// Canvas Tool Tabs (matches original 3-tab UI)
+const activeCanvasTool = ref<ToolId>('select')
+const canvasToolTabs = [
 	{ label: 'Select', value: 'select', icon: 'lucide-mouse-pointer-2' },
 	{ label: 'Hand', value: 'hand', icon: 'lucide-hand' },
 	{ label: 'Pen', value: 'pen', icon: 'lucide-pen-tool' },
 ]
 
-// Auto Save
-const isSaved = ref(false)
-function toggleSave() {
-	isSaved.value = !isSaved.value
-
-	if (isSaved.value) {
-		toast.success('Changes saved successfully')
-	} else {
-		toast.info('Changes marked as unsaved')
+watch(activeCanvasTool, (tool) => {
+	if (tool === 'pen') {
+		toast.info('Freehand pen arrives in Phase 3.')
+		activeCanvasTool.value = 'select'
 	}
-}
-
-// Frames
-const isFramesPopoverOpen = ref(false)
-let closeFramesTimer: ReturnType<typeof setTimeout> | null = null
-
-function cancelCloseFramesPopover() {
-	if (closeFramesTimer) {
-		clearTimeout(closeFramesTimer)
-		closeFramesTimer = null
-	}
-}
-
-function openFramesPopover() {
-	cancelCloseFramesPopover()
-	cancelCloseShapesPopover()
-	cancelCloseTextPopover()
-	cancelCloseConnectorsPopover()
-	isShapesPopoverOpen.value = false
-	isTextPopoverOpen.value = false
-	isConnectorsPopoverOpen.value = false
-	isFramesPopoverOpen.value = true
-}
-
-function scheduleCloseFramesPopover() {
-	cancelCloseFramesPopover()
-	closeFramesTimer = setTimeout(() => {
-		isFramesPopoverOpen.value = false
-	}, 150)
-}
-
-const framesSearchQuery = ref('')
-const filteredFrames = computed(() => {
-	const query = framesSearchQuery.value.trim().toLowerCase()
-	if (!query) return frames
-	return frames.filter((frame) => {
-		const haystack = [frame.label, frame.subtitle, frame.type, frame.category, ...(frame.keywords ?? [])]
-			.join(' ')
-			.toLowerCase()
-		return haystack.includes(query)
-	})
 })
-const groupedFrames = computed(() =>
-	frameCategories
-		.map((cat) => ({
-			...cat,
-			frames: filteredFrames.value.filter((frame) => frame.category === cat.id),
-		}))
-		.filter((group) => group.frames.length > 0),
-)
 
-// Shapes
+const isFormatPanelOpen = ref(true)
+const requestedFormatTab = ref<'style' | 'text' | 'arrange' | undefined>(undefined)
+const isCommandPaletteOpen = ref(false)
+const isShortcutsOpen = ref(false)
+const isFullscreen = ref(false)
+const isZenMode = ref(false)
+
+watch(isZenMode, (zen) => {
+	if (zen) {
+		;(Object.keys(openPopover) as PopoverKey[]).forEach((k) => {
+			cancelClosePopover(k)
+			openPopover[k] = false
+		})
+	}
+})
+
+const zoomPercent = computed(() => Math.round(canvas.camera.zoom * 100))
+
+function onZoomSlider(val: number[] | undefined) {
+	const next = val?.[0]
+	if (typeof next === 'number' && Number.isFinite(next)) {
+		canvas.setZoom(next / 100)
+	}
+}
+
+function setTheme(theme: ThemeMode) {
+	canvas.setTheme(theme)
+	setColorScheme(theme)
+}
+
+function toggleTheme() {
+	setTheme(canvas.meta.theme === 'dark' ? 'light' : 'dark')
+}
+
+function handleSave() {
+	const ok = canvas.saveDraft(false)
+	if (ok) toast.success('Changes saved successfully')
+	else toast.error('Could not save changes')
+}
+
+async function toggleFullscreen() {
+	try {
+		if (!document.fullscreenElement) {
+			await document.documentElement.requestFullscreen()
+		} else {
+			await document.exitFullscreen()
+		}
+	} catch {
+		toast.info('Fullscreen is not supported in this context')
+	}
+}
+
+function onFullscreenChange() {
+	isFullscreen.value = Boolean(document.fullscreenElement)
+}
+
+// Sidebar Popovers
+type PopoverKey = 'frames' | 'shapes' | 'text' | 'connectors'
 const sidebarRef = ref<HTMLElement | null>(null)
-const isShapesPopoverOpen = ref(false)
-let closeShapesTimer: ReturnType<typeof setTimeout> | null = null
+const openPopover = reactive<Record<PopoverKey, boolean>>({
+	frames: false,
+	shapes: false,
+	text: false,
+	connectors: false,
+})
+const closeTimers: Partial<Record<PopoverKey, ReturnType<typeof setTimeout>>> = {}
 
-function cancelCloseShapesPopover() {
-	if (closeShapesTimer) {
-		clearTimeout(closeShapesTimer)
-		closeShapesTimer = null
+function cancelClosePopover(key: PopoverKey) {
+	const timer = closeTimers[key]
+	if (timer) {
+		clearTimeout(timer)
+		delete closeTimers[key]
 	}
 }
 
-function openShapesPopover() {
-	cancelCloseShapesPopover()
-	cancelCloseFramesPopover()
-	cancelCloseTextPopover()
-	cancelCloseConnectorsPopover()
-	isFramesPopoverOpen.value = false
-	isTextPopoverOpen.value = false
-	isConnectorsPopoverOpen.value = false
-	isShapesPopoverOpen.value = true
+function showPopover(target: PopoverKey) {
+	;(Object.keys(openPopover) as PopoverKey[]).forEach((k) => {
+		cancelClosePopover(k)
+		openPopover[k] = k === target
+	})
 }
 
-function scheduleCloseShapesPopover() {
-	cancelCloseShapesPopover()
-	closeShapesTimer = setTimeout(() => {
-		isShapesPopoverOpen.value = false
+function scheduleClosePopover(key: PopoverKey) {
+	cancelClosePopover(key)
+	closeTimers[key] = setTimeout(() => {
+		openPopover[key] = false
 	}, 150)
 }
 
-// Connectors
-const isConnectorsPopoverOpen = ref(false)
-let closeConnectorsTimer: ReturnType<typeof setTimeout> | null = null
-
-function cancelCloseConnectorsPopover() {
-	if (closeConnectorsTimer) {
-		clearTimeout(closeConnectorsTimer)
-		closeConnectorsTimer = null
-	}
+function handleAddFrame(frame: FrameDefinition, close: () => void) {
+	canvas.addFrame(frame)
+	activeCanvasTool.value = 'select'
+	close()
 }
 
-function openConnectorsPopover() {
-	cancelCloseConnectorsPopover()
-	cancelCloseFramesPopover()
-	cancelCloseShapesPopover()
-	cancelCloseTextPopover()
-	isFramesPopoverOpen.value = false
-	isShapesPopoverOpen.value = false
-	isTextPopoverOpen.value = false
-	isConnectorsPopoverOpen.value = true
+function handleAddShape(shape: ShapeDefinition, close: () => void) {
+	canvas.addShape(shape)
+	activeCanvasTool.value = 'select'
+	close()
 }
 
-// Text
-const isTextPopoverOpen = ref(false)
-let closeTextTimer: ReturnType<typeof setTimeout> | null = null
-
-function cancelCloseTextPopover() {
-	if (closeTextTimer) {
-		clearTimeout(closeTextTimer)
-		closeTextTimer = null
-	}
+function handleAddText(preset: TextDefinition, close: () => void) {
+	canvas.addText(preset)
+	activeCanvasTool.value = 'select'
+	requestedFormatTab.value = 'text'
+	isFormatPanelOpen.value = true
+	close()
 }
 
-function openTextPopover() {
-	cancelCloseTextPopover()
-	cancelCloseFramesPopover()
-	cancelCloseShapesPopover()
-	cancelCloseConnectorsPopover()
-	isFramesPopoverOpen.value = false
-	isShapesPopoverOpen.value = false
-	isConnectorsPopoverOpen.value = false
-	isTextPopoverOpen.value = true
+function handleAddConnector(connector: ConnectorDefinition, close: () => void) {
+	canvas.addConnector(connector)
+	activeCanvasTool.value = 'select'
+	close()
 }
 
-function scheduleCloseTextPopover() {
-	cancelCloseTextPopover()
-	closeTextTimer = setTimeout(() => {
-		isTextPopoverOpen.value = false
-	}, 150)
-}
+// Searchable Categories
+const framesSearchQuery = ref('')
+const groupedFrames = computed(() => {
+	const query = framesSearchQuery.value.trim().toLowerCase()
+	const list = query
+		? frames.filter((frame) =>
+				[frame.label, frame.subtitle, frame.type, frame.category, ...(frame.keywords ?? [])]
+					.join(' ')
+					.toLowerCase()
+					.includes(query),
+			)
+		: frames
+	return frameCategories
+		.map((cat) => ({ ...cat, frames: list.filter((f) => f.category === cat.id) }))
+		.filter((group) => group.frames.length > 0)
+})
+
+const shapesSearchQuery = ref('')
+const groupedShapes = computed(() => {
+	const query = shapesSearchQuery.value.trim().toLowerCase()
+	const list = query
+		? shapes.filter((shape) =>
+				[shape.label, shape.type, shape.category, ...(shape.keywords ?? [])]
+					.join(' ')
+					.toLowerCase()
+					.includes(query),
+			)
+		: shapes
+	return shapeCategories
+		.map((cat) => ({ ...cat, shapes: list.filter((s) => s.category === cat.id) }))
+		.filter((group) => group.shapes.length > 0)
+})
 
 const textSearchQuery = ref('')
-const filteredTextPresets = computed(() => {
+const groupedTextPresets = computed(() => {
 	const query = textSearchQuery.value.trim().toLowerCase()
-	if (!query) return textPresets
-	return textPresets.filter((preset) => {
-		const haystack = [preset.label, preset.type, preset.category, ...(preset.keywords ?? [])]
-			.join(' ')
-			.toLowerCase()
-		return haystack.includes(query)
-	})
+	const list = query
+		? textPresets.filter((preset) =>
+				[preset.label, preset.type, preset.category, ...(preset.keywords ?? [])]
+					.join(' ')
+					.toLowerCase()
+					.includes(query),
+			)
+		: textPresets
+	return textCategories
+		.map((cat) => ({ ...cat, presets: list.filter((p) => p.category === cat.id) }))
+		.filter((group) => group.presets.length > 0)
 })
-const groupedTextPresets = computed(() =>
-	textCategories
-		.map((cat) => ({
-			...cat,
-			presets: filteredTextPresets.value.filter((preset) => preset.category === cat.id),
-		}))
-		.filter((group) => group.presets.length > 0),
-)
-
-function scheduleCloseConnectorsPopover() {
-	cancelCloseConnectorsPopover()
-	closeConnectorsTimer = setTimeout(() => {
-		isConnectorsPopoverOpen.value = false
-	}, 150)
-}
 
 const connectorsSearchQuery = ref('')
-const filteredConnectors = computed(() => {
+const groupedConnectors = computed(() => {
 	const query = connectorsSearchQuery.value.trim().toLowerCase()
-	if (!query) return connectors
-	return connectors.filter((connector) => {
-		const haystack = [connector.label, connector.type, connector.category, ...(connector.keywords ?? [])]
-			.join(' ')
-			.toLowerCase()
-		return haystack.includes(query)
-	})
-})
-const groupedConnectors = computed(() =>
-	connectorCategories
+	const list = query
+		? connectors.filter((connector) =>
+				[connector.label, connector.type, connector.category, ...(connector.keywords ?? [])]
+					.join(' ')
+					.toLowerCase()
+					.includes(query),
+			)
+		: connectors
+	return connectorCategories
 		.map((cat) => ({
 			...cat,
-			connectors: filteredConnectors.value.filter((connector) => connector.category === cat.id),
+			connectors: list.filter((c) => c.category === cat.id),
 		}))
-		.filter((group) => group.connectors.length > 0),
-)
+		.filter((group) => group.connectors.length > 0)
+})
+
+onMounted(() => {
+	canvas.restoreDraft()
+	setColorScheme(canvas.meta.theme)
+	document.addEventListener('fullscreenchange', onFullscreenChange)
+})
 
 onBeforeUnmount(() => {
-	cancelCloseFramesPopover()
-	cancelCloseShapesPopover()
-	cancelCloseTextPopover()
-	cancelCloseConnectorsPopover()
+	;(Object.keys(openPopover) as PopoverKey[]).forEach(cancelClosePopover)
+	document.removeEventListener('fullscreenchange', onFullscreenChange)
 })
-
-const shapesSearchQuery = ref('');
-const filteredShapes = computed(() => {
-	const query = shapesSearchQuery.value.trim().toLowerCase()
-	if (!query) return shapes
-	return shapes.filter((shape) => {
-		const haystack = [shape.label, shape.type, shape.category, ...(shape.keywords ?? [])]
-			.join(' ')
-			.toLowerCase()
-		return haystack.includes(query)
-	})
-})
-const groupedShapes = computed(() =>
-	shapeCategories
-		.map((cat) => ({
-			...cat,
-			shapes: filteredShapes.value.filter((shape) => shape.category === cat.id),
-		}))
-		.filter((group) => group.shapes.length > 0),
-)
-
 </script>

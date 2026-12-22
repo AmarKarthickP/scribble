@@ -1,0 +1,298 @@
+<template>
+	<Dialog v-model="open" :options="{ size: 'lg' }">
+		<template #body>
+			<div class="flex flex-col max-h-[65vh] overflow-hidden">
+				<div class="flex items-center gap-2 px-3 py-2.5 border-b border-outline-gray-1">
+					<TextInput
+						ref="inputRef"
+						v-model="query"
+						type="search"
+						variant="subtle"
+						placeholder="Search shapes, frames, connectors, or actions..."
+						class="flex-1"
+						@keydown.down.prevent="moveHighlight(1)"
+						@keydown.up.prevent="moveHighlight(-1)"
+						@keydown.enter.prevent="runHighlighted"
+						@keydown.escape.stop="open = false"
+					>
+						<template #prefix>
+							<span class="lucide-search size-4 text-ink-gray-5" />
+						</template>
+					</TextInput>
+					<kbd class="text-[10px] px-1.5 py-0.5 rounded-1 bg-surface-gray-2 text-ink-gray-5">
+						Esc
+					</kbd>
+				</div>
+				<div class="flex-1 overflow-y-auto p-1.5">
+					<template v-if="filteredEntries.length > 0">
+						<button
+							v-for="(entry, idx) in filteredEntries"
+							:key="entry.id"
+							type="button"
+							class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-3 text-left text-sm transition-colors"
+							:class="
+								idx === activeIndex
+									? 'bg-surface-gray-3 text-ink-gray-9'
+									: 'text-ink-gray-7 hover:bg-surface-gray-2'
+							"
+							@mouseenter="activeIndex = idx"
+							@click="execute(entry)"
+						>
+							<div class="flex items-center gap-2.5 min-w-0">
+								<span :class="entry.icon" class="size-4 text-ink-gray-5 shrink-0" />
+								<span class="truncate">{{ entry.label }}</span>
+								<span class="text-[11px] text-ink-gray-4 shrink-0">{{ entry.group }}</span>
+							</div>
+							<kbd
+								v-if="entry.shortcut"
+								class="text-[10px] px-1.5 py-0.5 rounded-1 bg-surface-gray-2 text-ink-gray-5 shrink-0"
+							>
+								{{ entry.shortcut }}
+							</kbd>
+						</button>
+					</template>
+					<p v-else class="text-xs text-ink-gray-5 text-center py-8">
+						No matching commands or shapes
+					</p>
+				</div>
+			</div>
+		</template>
+	</Dialog>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { Dialog, TextInput } from 'frappe-ui'
+import { connectors } from '@/connectors/registry'
+import { frames } from '@/frames/registry'
+import { shapes } from '@/shapes/registry'
+import { useCanvasStore } from '@/stores/canvas'
+import { textPresets } from '@/text/registry'
+
+interface PaletteEntry {
+	id: string
+	label: string
+	group: string
+	icon: string
+	shortcut?: string
+	keywords?: string[]
+	run: () => void
+}
+
+const open = defineModel<boolean>({ required: true })
+
+const emit = defineEmits<{
+	'toggle-theme': []
+	'open-shortcuts': []
+	'select-tool': [tool: 'select' | 'hand' | 'connector' | 'text']
+}>()
+
+const store = useCanvasStore()
+const query = ref('')
+const activeIndex = ref(0)
+const inputRef = ref<{ focus?: () => void } | null>(null)
+
+watch(open, (isOpen) => {
+	if (isOpen) {
+		query.value = ''
+		activeIndex.value = 0
+		nextTick(() => inputRef.value?.focus?.())
+	}
+})
+
+const entries = computed<PaletteEntry[]>(() => {
+	const actions: PaletteEntry[] = [
+		{
+			id: 'act-fit',
+			label: 'Zoom to Fit All',
+			group: 'View',
+			icon: 'lucide-scan',
+			shortcut: 'Shift+1',
+			run: () => store.fitToScreen(),
+		},
+		{
+			id: 'act-100',
+			label: 'Reset Zoom to 100%',
+			group: 'View',
+			icon: 'lucide-zoom-in',
+			shortcut: 'Ctrl+0',
+			run: () => store.resetZoom(),
+		},
+		{
+			id: 'act-grid',
+			label: `Toggle Grid (${store.meta.grid.visible ? 'Hide' : 'Show'})`,
+			group: 'View',
+			icon: 'lucide-grid-3x3',
+			run: () => store.setGrid({ visible: !store.meta.grid.visible }),
+		},
+		{
+			id: 'act-snap',
+			label: `Toggle Snap to Grid (${store.meta.grid.snap ? 'Off' : 'On'})`,
+			group: 'View',
+			icon: 'lucide-magnet',
+			run: () => store.setGrid({ snap: !store.meta.grid.snap }),
+		},
+		{
+			id: 'act-theme',
+			label: `Switch to ${store.meta.theme === 'dark' ? 'Light' : 'Dark'} Mode`,
+			group: 'View',
+			icon: store.meta.theme === 'dark' ? 'lucide-sun' : 'lucide-moon',
+			run: () => emit('toggle-theme'),
+		},
+		{
+			id: 'act-tool-select',
+			label: 'Select Tool',
+			group: 'Tool',
+			icon: 'lucide-mouse-pointer-2',
+			shortcut: 'V',
+			run: () => emit('select-tool', 'select'),
+		},
+		{
+			id: 'act-tool-hand',
+			label: 'Hand / Pan Tool',
+			group: 'Tool',
+			icon: 'lucide-hand',
+			shortcut: 'H',
+			run: () => emit('select-tool', 'hand'),
+		},
+		{
+			id: 'act-tool-conn',
+			label: 'Connector Tool',
+			group: 'Tool',
+			icon: 'lucide-move-right',
+			shortcut: 'C',
+			run: () => emit('select-tool', 'connector'),
+		},
+		{
+			id: 'act-group',
+			label: 'Group Selection',
+			group: 'Arrange',
+			icon: 'lucide-group',
+			shortcut: 'Ctrl+G',
+			run: () => store.groupSelected(),
+		},
+		{
+			id: 'act-ungroup',
+			label: 'Ungroup Selection',
+			group: 'Arrange',
+			icon: 'lucide-ungroup',
+			shortcut: 'Ctrl+Shift+G',
+			run: () => store.ungroupSelected(),
+		},
+		{
+			id: 'act-dup',
+			label: 'Duplicate Selection',
+			group: 'Edit',
+			icon: 'lucide-copy-plus',
+			shortcut: 'Ctrl+D',
+			run: () => store.duplicateSelected(),
+		},
+		{
+			id: 'act-all',
+			label: 'Select All',
+			group: 'Edit',
+			icon: 'lucide-box-select',
+			shortcut: 'Ctrl+A',
+			run: () => store.selectAll(),
+		},
+		{
+			id: 'act-shortcuts',
+			label: 'Keyboard Shortcuts',
+			group: 'Help',
+			icon: 'lucide-keyboard',
+			shortcut: '?',
+			run: () => emit('open-shortcuts'),
+		},
+		{
+			id: 'act-clear',
+			label: 'Clear Canvas',
+			group: 'Canvas',
+			icon: 'lucide-trash-2',
+			run: () => store.clearCanvas(),
+		},
+	]
+
+	const shapeEntries: PaletteEntry[] = shapes.map((s) => ({
+		id: `shape-${s.type}`,
+		label: s.label,
+		group: `Shape · ${s.category}`,
+		icon: s.category === 'flowchart' ? 'lucide-workflow' : 'lucide-shapes',
+		keywords: s.keywords,
+		run: () => {
+			store.addShape(s)
+			emit('select-tool', 'select')
+		},
+	}))
+
+	const frameEntries: PaletteEntry[] = frames.map((f) => ({
+		id: `frame-${f.type}`,
+		label: f.label,
+		group: 'Frame',
+		icon: 'lucide-frame',
+		keywords: f.keywords,
+		run: () => {
+			store.addFrame(f)
+			emit('select-tool', 'select')
+		},
+	}))
+
+	const connectorEntries: PaletteEntry[] = connectors.map((c) => ({
+		id: `conn-${c.type}`,
+		label: c.label,
+		group: 'Connector',
+		icon: 'lucide-arrow-right',
+		keywords: c.keywords,
+		run: () => {
+			store.addConnector(c)
+			emit('select-tool', 'select')
+		},
+	}))
+
+	const textEntries: PaletteEntry[] = textPresets.map((t) => ({
+		id: `text-${t.type}`,
+		label: t.label,
+		group: 'Text',
+		icon: 'lucide-type',
+		keywords: t.keywords,
+		run: () => {
+			store.addText(t)
+			emit('select-tool', 'select')
+		},
+	}))
+
+	return [...actions, ...shapeEntries, ...textEntries, ...frameEntries, ...connectorEntries]
+})
+
+const filteredEntries = computed(() => {
+	const q = query.value.trim().toLowerCase()
+	if (!q) return entries.value.slice(0, 30)
+	return entries.value
+		.filter((e) =>
+			[e.label, e.group, ...(e.keywords ?? [])]
+				.join(' ')
+				.toLowerCase()
+				.includes(q),
+		)
+		.slice(0, 40)
+})
+
+watch(filteredEntries, () => {
+	activeIndex.value = 0
+})
+
+function moveHighlight(delta: number) {
+	const len = filteredEntries.value.length
+	if (len === 0) return
+	activeIndex.value = (activeIndex.value + delta + len) % len
+}
+
+function runHighlighted() {
+	const entry = filteredEntries.value[activeIndex.value]
+	if (entry) execute(entry)
+}
+
+function execute(entry: PaletteEntry) {
+	open.value = false
+	entry.run()
+}
+</script>

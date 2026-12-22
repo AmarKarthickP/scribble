@@ -13,6 +13,8 @@
 		height="100%"
 		fill="none"
 		class="overflow-visible"
+		:style="shadowStyle"
+		:preserveAspectRatio="preserveAspectRatio"
 		xmlns="http://www.w3.org/2000/svg"
 	>
 		<rect
@@ -26,6 +28,7 @@
 			:fill="resolvedProperties.fill"
 			:stroke="resolvedProperties.stroke"
 			:stroke-width="resolvedProperties.strokeWidth"
+			:stroke-dasharray="strokeDasharray"
 			stroke-linejoin="round"
 			vector-effect="non-scaling-stroke"
 		/>
@@ -37,6 +40,7 @@
 			:fill="resolvedProperties.fill"
 			:stroke="resolvedProperties.stroke"
 			:stroke-width="resolvedProperties.strokeWidth"
+			:stroke-dasharray="strokeDasharray"
 			vector-effect="non-scaling-stroke"
 		/>
 		<ellipse
@@ -48,6 +52,7 @@
 			:fill="resolvedProperties.fill"
 			:stroke="resolvedProperties.stroke"
 			:stroke-width="resolvedProperties.strokeWidth"
+			:stroke-dasharray="strokeDasharray"
 			vector-effect="non-scaling-stroke"
 		/>
 		<polygon
@@ -57,6 +62,7 @@
 			:fill="resolvedProperties.fill"
 			:stroke="resolvedProperties.stroke"
 			:stroke-width="resolvedProperties.strokeWidth"
+			:stroke-dasharray="strokeDasharray"
 			stroke-linejoin="round"
 			vector-effect="non-scaling-stroke"
 		/>
@@ -66,7 +72,9 @@
 			:fill="resolvedProperties.fill"
 			:stroke="resolvedProperties.stroke"
 			:stroke-width="resolvedProperties.strokeWidth"
+			:stroke-dasharray="strokeDasharray"
 			stroke-linejoin="round"
+			stroke-linecap="round"
 			vector-effect="non-scaling-stroke"
 		/>
 	</svg>
@@ -97,6 +105,27 @@ const geometry = computed(() =>
 		height: resolvedHeight.value,
 		properties: resolvedProperties.value,
 	}),
+)
+
+const strokeDasharray = computed(() => {
+	switch (resolvedProperties.value.dash) {
+		case 'dashed':
+			return '6 4'
+		case 'dotted':
+			return '1.5 4'
+		default:
+			return undefined
+	}
+})
+
+const shadowStyle = computed(() =>
+	resolvedProperties.value.shadow
+		? { filter: 'drop-shadow(0 4px 10px rgb(0 0 0 / 0.14))' }
+		: undefined,
+)
+
+const preserveAspectRatio = computed(() =>
+	geometry.value?.kind === 'path' ? 'none' : 'xMidYMid meet',
 )
 
 const viewBox = computed(() => {

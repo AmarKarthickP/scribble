@@ -17,8 +17,10 @@ export interface TextProperties {
 	/** Font id from `fonts.ts` (e.g. 'inter', 'georgia', 'jetbrains-mono') or a raw CSS font-family stack */
 	fontFamily: string
 	fontStyle?: 'normal' | 'italic'
+	textDecoration?: 'none' | 'underline' | 'line-through'
 	color: string
 	textAlign: TextAlign
+	verticalAlign?: 'top' | 'center' | 'bottom'
 	lineHeight: number
 	backgroundColor?: string
 	borderLeftColor?: string

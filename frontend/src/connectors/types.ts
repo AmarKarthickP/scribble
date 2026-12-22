@@ -12,6 +12,8 @@ export interface ConnectorProperties {
 	dash: ConnectorDash
 	startMarker: ConnectorMarker
 	endMarker: ConnectorMarker
+	cornerRadius?: number
+	jumpOver?: boolean
 }
 
 export interface ConnectorDefinition {

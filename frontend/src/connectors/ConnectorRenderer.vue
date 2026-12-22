@@ -61,7 +61,7 @@
 					cx="5"
 					cy="5"
 					r="3.2"
-					fill="white"
+					fill="var(--scribble-marker-fill, #ffffff)"
 					:stroke="resolvedProperties.stroke"
 					stroke-width="1.5"
 				/>
@@ -81,7 +81,7 @@
 			>
 				<path
 					d="M1 5L6 1.5L11 5L6 8.5Z"
-					fill="white"
+					fill="var(--scribble-marker-fill, #ffffff)"
 					:stroke="resolvedProperties.stroke"
 					stroke-width="1.5"
 					stroke-linejoin="round"

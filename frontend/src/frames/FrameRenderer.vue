@@ -12,8 +12,8 @@
 			:y="rect.y"
 			:width="rect.width"
 			:height="rect.height"
-			:rx="resolvedProperties.cornerRadius ?? 2"
-			:ry="resolvedProperties.cornerRadius ?? 2"
+			:rx="previewRadius"
+			:ry="previewRadius"
 			:fill="resolvedProperties.fill"
 			:stroke="resolvedProperties.stroke"
 			:stroke-width="resolvedProperties.strokeWidth"
@@ -67,6 +67,11 @@ const resolvedProperties = computed<FrameProperties>(() => ({
 	...props.frame.defaultProperties,
 	...props.properties,
 }))
+
+const previewRadius = computed(() => {
+	const r = resolvedProperties.value.cornerRadius ?? 8
+	return Math.max(2, Math.min(6, Math.round(r / 2.2)))
+})
 
 const rect = computed(() => {
 	const boxW = 56

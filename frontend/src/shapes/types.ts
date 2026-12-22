@@ -11,6 +11,8 @@ export interface ShapeProperties {
 	fill: string
 	stroke: string
 	strokeWidth: number
+	dash?: 'solid' | 'dashed' | 'dotted'
+	shadow?: boolean
 	cornerRadius?: number
 	sides?: number
 	points?: number
