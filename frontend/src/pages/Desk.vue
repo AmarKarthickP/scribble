@@ -77,7 +77,51 @@
 
 						</template>
 					</Popover>
-					<Button variant="subtle" theme="gray" size="md" icon="lucide-a-large-small" tooltip="Text" />
+					<Popover v-model:open="isTextPopoverOpen" trigger="manual" side="right" align="start"
+						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
+						<template #trigger>
+							<div @mouseenter="openTextPopover" @mouseleave="scheduleCloseTextPopover">
+								<Button variant="subtle" theme="gray" size="md" icon="lucide-a-large-small"
+									aria-label="Text" />
+							</div>
+						</template>
+						<template #default="{ close }">
+							<div class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
+								@mouseenter="cancelCloseTextPopover" @mouseleave="scheduleCloseTextPopover">
+								<div class="flex justify-between items-center shrink-0">
+									<h1 class="text-ink-gray-5 text-md font-medium">Text</h1>
+									<div class="flex gap-1">
+										<Button variant="ghost" theme="gray" size="sm" icon="lucide-x"
+											class="!text-ink-gray-6" @click="close" />
+									</div>
+								</div>
+								<TextInput v-model="textSearchQuery" variant="outline" type="search"
+									placeholder="Search text styles" aria-label="Search text styles"
+									class="w-full shrink-0">
+									<template #prefix>
+										<span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
+									</template>
+								</TextInput>
+								<!-- Categorized Text Presets -->
+								<div v-if="groupedTextPresets.length"
+									class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
+									<div v-for="group in groupedTextPresets" :key="group.id" class="space-y-1.5">
+										<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
+										<div class="flex flex-col gap-1">
+											<button v-for="preset in group.presets" :key="preset.type" type="button"
+												:aria-label="preset.label"
+												class="w-full text-left px-2 py-1.5 rounded-4 text-ink-gray-7 hover:bg-surface-gray-2 transition-colors cursor-pointer">
+												<TextRenderer :preset="preset" />
+											</button>
+										</div>
+									</div>
+								</div>
+								<p v-else class="text-xs text-ink-gray-5 text-center py-4 shrink-0">
+									No text styles found
+								</p>
+							</div>
+						</template>
+					</Popover>
 					<Popover v-model:open="isConnectorsPopoverOpen" trigger="manual" side="right" align="start"
 						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
 						<template #trigger>
@@ -166,10 +210,10 @@
 				</div>
 			</div>
 
-			<!-- Properties -->
+			<!-- Format -->
 			<div class="col-span-2 rounded-4 bg-surface-sidebar px-4 py-2 space-y-1">
 				<div class="flex justify-between items-center ">
-					<h1 class="text-ink-gray-5 text-md font-medium">Properties</h1>
+					<h1 class="text-ink-gray-5 text-md font-medium">Format</h1>
 					<div class="flex gap-1">
 						<Button variant="ghost" theme="gray" size="sm" icon="lucide-lock-keyhole-open" tooltip="Lock"
 							class="!text-ink-gray-6" />
@@ -180,6 +224,20 @@
 				<div class="flex items-center justify-center">
 					<TabButtons v-model="activePropertyTab" :options="propertyTabOptions" variant="underline" />
 				</div>
+				<div v-if="activePropertyTab === 'text'" class="pt-3 space-y-3">
+					<div class="space-y-1.5">
+						<label class="text-xs font-medium text-ink-gray-6">Font Family</label>
+						<Select v-model="selectedFontFamily" :options="fontSelectOptions" size="sm"
+							variant="outline" class="w-full"
+							:style="{ fontFamily: resolveFontFamily(selectedFontFamily) }">
+							<template #item-label="{ item }">
+								<span class="truncate text-sm" :style="{ fontFamily: item.family }">
+									{{ item.label }}
+								</span>
+							</template>
+						</Select>
+					</div>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -187,17 +245,26 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { Button, Avatar, Breadcrumbs, TabButtons, toast, Slider, Popover, TextInput, Tooltip } from 'frappe-ui';
+import { Button, Avatar, Breadcrumbs, TabButtons, toast, Slider, Popover, TextInput, Tooltip, Select } from 'frappe-ui';
 import { ShapeRenderer, shapeCategories, shapes } from '@/shapes/registry';
 import { ConnectorRenderer, connectorCategories, connectors } from '@/connectors/registry';
+import { DEFAULT_FONT_ID, TextRenderer, fonts, resolveFontFamily, textCategories, textPresets } from '@/text/registry';
 
 // Property Tabs
-const activePropertyTab = ref('shape')
+const activePropertyTab = ref('style')
 const propertyTabOptions = [
-	{ label: 'Shape', value: 'shape' },
+	{ label: 'Style', value: 'style' },
 	{ label: 'Text', value: 'text' },
 	{ label: 'Arrange', value: 'arrange' },
 ]
+
+// Text Formatting
+const selectedFontFamily = ref(DEFAULT_FONT_ID)
+const fontSelectOptions = fonts.map((font) => ({
+	label: font.label,
+	value: font.id,
+	family: font.family,
+}))
 
 // Canvas Tool Tabs
 const activeCavasToolBarTab = ref('select')
@@ -233,7 +300,9 @@ function cancelCloseShapesPopover() {
 
 function openShapesPopover() {
 	cancelCloseShapesPopover()
+	cancelCloseTextPopover()
 	cancelCloseConnectorsPopover()
+	isTextPopoverOpen.value = false
 	isConnectorsPopoverOpen.value = false
 	isShapesPopoverOpen.value = true
 }
@@ -259,9 +328,58 @@ function cancelCloseConnectorsPopover() {
 function openConnectorsPopover() {
 	cancelCloseConnectorsPopover()
 	cancelCloseShapesPopover()
+	cancelCloseTextPopover()
 	isShapesPopoverOpen.value = false
+	isTextPopoverOpen.value = false
 	isConnectorsPopoverOpen.value = true
 }
+
+// Text
+const isTextPopoverOpen = ref(false)
+let closeTextTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelCloseTextPopover() {
+	if (closeTextTimer) {
+		clearTimeout(closeTextTimer)
+		closeTextTimer = null
+	}
+}
+
+function openTextPopover() {
+	cancelCloseTextPopover()
+	cancelCloseShapesPopover()
+	cancelCloseConnectorsPopover()
+	isShapesPopoverOpen.value = false
+	isConnectorsPopoverOpen.value = false
+	isTextPopoverOpen.value = true
+}
+
+function scheduleCloseTextPopover() {
+	cancelCloseTextPopover()
+	closeTextTimer = setTimeout(() => {
+		isTextPopoverOpen.value = false
+	}, 150)
+}
+
+const textSearchQuery = ref('')
+const filteredTextPresets = computed(() => {
+	const query = textSearchQuery.value.trim().toLowerCase()
+	if (!query) return textPresets
+	return textPresets.filter((preset) => {
+		const haystack = [preset.label, preset.type, preset.category, ...(preset.keywords ?? [])]
+			.join(' ')
+			.toLowerCase()
+		return haystack.includes(query)
+	})
+})
+const groupedTextPresets = computed(() =>
+	textCategories
+		.map((cat) => ({
+			...cat,
+			presets: filteredTextPresets.value.filter((preset) => preset.category === cat.id),
+		}))
+		.filter((group) => group.presets.length > 0),
+)
 
 function scheduleCloseConnectorsPopover() {
 	cancelCloseConnectorsPopover()
@@ -292,6 +410,7 @@ const groupedConnectors = computed(() =>
 
 onBeforeUnmount(() => {
 	cancelCloseShapesPopover()
+	cancelCloseTextPopover()
 	cancelCloseConnectorsPopover()
 })
 
