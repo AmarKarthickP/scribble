@@ -1,3 +1,4 @@
+import { architectureShapes } from './categories/architecture'
 import { basicShapes } from './categories/basic'
 import { blockArrowShapes } from './categories/blockArrows'
 import { equationShapes } from './categories/equation'
@@ -8,6 +9,7 @@ export const shapeCategories: { id: ShapeCategory; label: string }[] = [
 	{ id: 'basic', label: 'Basic' },
 	{ id: 'block-arrows', label: 'Block Arrows' },
 	{ id: 'flowchart', label: 'Flow Charts' },
+	{ id: 'architecture', label: 'UML / ERD / BPMN' },
 	{ id: 'equation', label: 'Equation' },
 ]
 
@@ -15,6 +17,7 @@ export const shapes: ShapeDefinition[] = [
 	...basicShapes,
 	...blockArrowShapes,
 	...flowchartShapes,
+	...architectureShapes,
 	...equationShapes,
 ]
 

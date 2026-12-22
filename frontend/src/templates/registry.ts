@@ -1,11 +1,17 @@
 import { FLOWCHART_TEMPLATES } from './flowcharts'
+import { PHASE4_TEMPLATES } from './phase4Templates'
 import type { FlowchartTemplateCategory, FlowchartTemplateDefinition } from './types'
 import type { SceneDocument } from '@/canvas/types'
 
-export { FLOWCHART_TEMPLATES }
+const ALL_TEMPLATES: FlowchartTemplateDefinition[] = [
+	...FLOWCHART_TEMPLATES,
+	...PHASE4_TEMPLATES,
+]
+
+export { ALL_TEMPLATES as FLOWCHART_TEMPLATES }
 
 export const flowchartTemplatesById: Record<string, FlowchartTemplateDefinition> =
-	Object.fromEntries(FLOWCHART_TEMPLATES.map((tpl) => [tpl.id, tpl]))
+	Object.fromEntries(ALL_TEMPLATES.map((tpl) => [tpl.id, tpl]))
 
 export function getFlowchartTemplateById(
 	id: string,
@@ -14,7 +20,7 @@ export function getFlowchartTemplateById(
 }
 
 export const flowchartTemplateCategories: FlowchartTemplateCategory[] = Array.from(
-	new Set(FLOWCHART_TEMPLATES.map((tpl) => tpl.category)),
+	new Set(ALL_TEMPLATES.map((tpl) => tpl.category)),
 )
 
 export function buildTemplateScene(id: string, title?: string): SceneDocument | null {

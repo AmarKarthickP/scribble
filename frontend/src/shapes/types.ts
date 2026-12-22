@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 
-export type ShapeCategory = 'basic' | 'block-arrows' | 'flowchart' | 'equation'
+export type ShapeCategory = 'basic' | 'block-arrows' | 'flowchart' | 'equation' | 'architecture'
 
 export interface ShapeSize {
 	width: number

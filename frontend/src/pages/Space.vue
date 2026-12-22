@@ -84,6 +84,24 @@
 					variant="outline"
 					theme="gray"
 					size="sm"
+					icon="lucide-code-2"
+					tooltip="Mermaid & Kits"
+					aria-label="Mermaid & Kits"
+					@click="isMermaidOpen = true"
+				/>
+				<Button
+					variant="outline"
+					theme="gray"
+					size="sm"
+					icon="lucide-play"
+					tooltip="Present Flows"
+					aria-label="Present Flows"
+					@click="isPresenting = true"
+				/>
+				<Button
+					variant="outline"
+					theme="gray"
+					size="sm"
 					icon="lucide-history"
 					tooltip="Version History"
 					aria-label="Version History"
@@ -692,6 +710,8 @@
 			@open-share="isShareOpen = true"
 			@open-publish="isPublishOpen = true"
 			@open-history="isVersionDrawerOpen = true"
+			@open-mermaid="isMermaidOpen = true"
+			@start-presentation="isPresenting = true"
 			@open-note="() => { if (canvas.selectedId) openNoteForItem(canvas.selectedId) }"
 			@select-tool="(t) => (activeCanvasTool = t)"
 		/>
@@ -746,6 +766,12 @@
 			v-model="isNoteOpen"
 			:item-id="noteTargetId"
 		/>
+
+		<!-- Diagrams-as-Code (Mermaid) & Custom Kits Dialog -->
+		<MermaidDrawer v-model="isMermaidOpen" />
+
+		<!-- Presentation / Flows Mode -->
+		<PresentationMode v-model="isPresenting" />
 	</div>
 </template>
 
@@ -770,7 +796,9 @@ import type { SceneDocument, ThemeMode, ToolId } from '@/canvas/types'
 import CommandPalette from '@/components/CommandPalette.vue'
 import FormatPanel from '@/components/FormatPanel.vue'
 import LayersPanel from '@/components/LayersPanel.vue'
+import MermaidDrawer from '@/components/MermaidDrawer.vue'
 import NotePopover from '@/components/NotePopover.vue'
+import PresentationMode from '@/components/PresentationMode.vue'
 import PublishDialog from '@/components/PublishDialog.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
@@ -840,6 +868,8 @@ const canvasToolTabs = [
 const isMinimapOpen = ref(false)
 const isLayersOpen = ref(false)
 const isNoteOpen = ref(false)
+const isMermaidOpen = ref(false)
+const isPresenting = ref(false)
 const noteTargetId = ref<string | null>(null)
 
 function openNoteForItem(itemId: string) {
@@ -855,7 +885,7 @@ const isTemplatesOpen = ref(false)
 const isFullscreen = ref(false)
 const isZenMode = ref(false)
 const isChromeEntered = ref(prefersReducedMotion())
-const isChromeHidden = computed(() => isZenMode.value || !isChromeEntered.value)
+const isChromeHidden = computed(() => isZenMode.value || isPresenting.value || !isChromeEntered.value)
 
 watch(
 	[isFormatPanelOpen, isZenMode],

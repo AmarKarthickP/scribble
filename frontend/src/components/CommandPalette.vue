@@ -120,6 +120,8 @@ const emit = defineEmits<{
 	'open-share': []
 	'open-publish': []
 	'open-history': []
+	'open-mermaid': []
+	'start-presentation': []
 	'open-note': []
 	'select-tool': [tool: 'select' | 'hand' | 'connector' | 'text' | 'pen']
 }>()
@@ -290,6 +292,22 @@ const entries = computed<PaletteEntry[]>(() => {
 			icon: 'lucide-history',
 			keywords: ['version', 'history', 'snapshot', 'restore'],
 			run: () => emit('open-history'),
+		},
+		{
+			id: 'act-mermaid',
+			label: 'Mermaid Import / Export & Kits',
+			group: 'Insert',
+			icon: 'lucide-code-2',
+			keywords: ['mermaid', 'code', 'dsl', 'import', 'export', 'kit', 'reusable'],
+			run: () => emit('open-mermaid'),
+		},
+		{
+			id: 'act-present',
+			label: 'Present Flows (Slide Mode)',
+			group: 'View',
+			icon: 'lucide-play',
+			keywords: ['present', 'presentation', 'slides', 'flows', 'walkthrough'],
+			run: () => emit('start-presentation'),
 		},
 		{
 			id: 'act-sticky',
