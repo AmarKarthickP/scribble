@@ -1,5 +1,5 @@
 <template>
-	<div class="bg-surface-base">
+	<div class="bg-surface-base bg-dot-grid">
 		<!-- Navbar -->
 		<div class="p-4 flex items-center justify-between">
 			<div class="flex items-center gap-5">

@@ -5,6 +5,12 @@
   z-index: 101;
 }
 
+/* Subtle dotted canvas background */
+.bg-dot-grid {
+  background-image: radial-gradient(rgb(115 115 115 / 0.25) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
 /* Subtle thin scrollbars across the app */
 *::-webkit-scrollbar {
   width: 6px;
