@@ -78,7 +78,56 @@
 						</template>
 					</Popover>
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-a-large-small" tooltip="Text" />
-					<Button variant="subtle" theme="gray" size="md" icon="lucide-arrow-right" tooltip="Connector" />
+					<Popover v-model:open="isConnectorsPopoverOpen" trigger="manual" side="right" align="start"
+						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
+						<template #trigger>
+							<div @mouseenter="openConnectorsPopover" @mouseleave="scheduleCloseConnectorsPopover">
+								<Button variant="subtle" theme="gray" size="md" icon="lucide-arrow-right"
+									aria-label="Connectors" />
+							</div>
+						</template>
+						<template #default="{ close }">
+							<div class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
+								@mouseenter="cancelCloseConnectorsPopover" @mouseleave="scheduleCloseConnectorsPopover">
+								<div class="flex justify-between items-center shrink-0">
+									<h1 class="text-ink-gray-5 text-md font-medium">Connectors</h1>
+									<div class="flex gap-1">
+										<Button variant="ghost" theme="gray" size="sm" icon="lucide-x"
+											class="!text-ink-gray-6" @click="close" />
+									</div>
+								</div>
+								<TextInput v-model="connectorsSearchQuery" variant="outline" type="search"
+									placeholder="Search connectors" aria-label="Search connectors"
+									class="w-full shrink-0">
+									<template #prefix>
+										<span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
+									</template>
+								</TextInput>
+								<!-- Categorized Connectors -->
+								<div v-if="groupedConnectors.length"
+									class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
+									<div v-for="group in groupedConnectors" :key="group.id" class="space-y-2">
+										<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
+										<div class="grid grid-cols-4 gap-2">
+											<Tooltip v-for="connector in group.connectors" :key="connector.type"
+												:text="connector.label" side="bottom" :hover-delay="200">
+												<button type="button" :aria-label="connector.label"
+													class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer">
+													<!-- Connector Preview -->
+													<div class="w-10 h-8 flex items-center justify-center text-ink-gray-5">
+														<ConnectorRenderer :connector="connector" />
+													</div>
+												</button>
+											</Tooltip>
+										</div>
+									</div>
+								</div>
+								<p v-else class="text-xs text-ink-gray-5 text-center py-4 shrink-0">
+									No connectors found
+								</p>
+							</div>
+						</template>
+					</Popover>
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-cloud-upload" tooltip="Upload" />
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-code-xml" tooltip="Embed" />
 				</div>
@@ -140,6 +189,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { Button, Avatar, Breadcrumbs, TabButtons, toast, Slider, Popover, TextInput, Tooltip } from 'frappe-ui';
 import { ShapeRenderer, shapeCategories, shapes } from '@/shapes/registry';
+import { ConnectorRenderer, connectorCategories, connectors } from '@/connectors/registry';
 
 // Property Tabs
 const activePropertyTab = ref('shape')
@@ -183,6 +233,8 @@ function cancelCloseShapesPopover() {
 
 function openShapesPopover() {
 	cancelCloseShapesPopover()
+	cancelCloseConnectorsPopover()
+	isConnectorsPopoverOpen.value = false
 	isShapesPopoverOpen.value = true
 }
 
@@ -193,7 +245,55 @@ function scheduleCloseShapesPopover() {
 	}, 150)
 }
 
-onBeforeUnmount(cancelCloseShapesPopover)
+// Connectors
+const isConnectorsPopoverOpen = ref(false)
+let closeConnectorsTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelCloseConnectorsPopover() {
+	if (closeConnectorsTimer) {
+		clearTimeout(closeConnectorsTimer)
+		closeConnectorsTimer = null
+	}
+}
+
+function openConnectorsPopover() {
+	cancelCloseConnectorsPopover()
+	cancelCloseShapesPopover()
+	isShapesPopoverOpen.value = false
+	isConnectorsPopoverOpen.value = true
+}
+
+function scheduleCloseConnectorsPopover() {
+	cancelCloseConnectorsPopover()
+	closeConnectorsTimer = setTimeout(() => {
+		isConnectorsPopoverOpen.value = false
+	}, 150)
+}
+
+const connectorsSearchQuery = ref('')
+const filteredConnectors = computed(() => {
+	const query = connectorsSearchQuery.value.trim().toLowerCase()
+	if (!query) return connectors
+	return connectors.filter((connector) => {
+		const haystack = [connector.label, connector.type, connector.category, ...(connector.keywords ?? [])]
+			.join(' ')
+			.toLowerCase()
+		return haystack.includes(query)
+	})
+})
+const groupedConnectors = computed(() =>
+	connectorCategories
+		.map((cat) => ({
+			...cat,
+			connectors: filteredConnectors.value.filter((connector) => connector.category === cat.id),
+		}))
+		.filter((group) => group.connectors.length > 0),
+)
+
+onBeforeUnmount(() => {
+	cancelCloseShapesPopover()
+	cancelCloseConnectorsPopover()
+})
 
 const shapesSearchQuery = ref('');
 const filteredShapes = computed(() => {
