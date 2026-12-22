@@ -1,62 +1,65 @@
 <template>
-	<Dialog v-model="open" :options="{ size: 'lg' }">
-		<template #body>
-			<div class="flex flex-col max-h-[65vh] overflow-hidden">
-				<div class="flex items-center gap-2 px-3 py-2.5 border-b border-outline-gray-1">
-					<TextInput
-						ref="inputRef"
-						v-model="query"
-						type="search"
-						variant="subtle"
-						placeholder="Search shapes, frames, connectors, or actions..."
-						class="flex-1"
-						@keydown.down.prevent="moveHighlight(1)"
-						@keydown.up.prevent="moveHighlight(-1)"
-						@keydown.enter.prevent="runHighlighted"
-						@keydown.escape.stop="open = false"
-					>
-						<template #prefix>
-							<span class="lucide-search size-4 text-ink-gray-5" />
-						</template>
-					</TextInput>
-					<kbd class="text-[10px] px-1.5 py-0.5 rounded-1 bg-surface-gray-2 text-ink-gray-5">
-						Esc
-					</kbd>
-				</div>
-				<div class="flex-1 overflow-y-auto p-1.5">
-					<template v-if="filteredEntries.length > 0">
-						<button
-							v-for="(entry, idx) in filteredEntries"
-							:key="entry.id"
-							type="button"
-							class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-3 text-left text-sm transition-colors"
-							:class="
-								idx === activeIndex
-									? 'bg-surface-gray-3 text-ink-gray-9'
-									: 'text-ink-gray-7 hover:bg-surface-gray-2'
-							"
-							@mouseenter="activeIndex = idx"
-							@click="execute(entry)"
-						>
-							<div class="flex items-center gap-2.5 min-w-0">
-								<span :class="entry.icon" class="size-4 text-ink-gray-5 shrink-0" />
-								<span class="truncate">{{ entry.label }}</span>
-								<span class="text-[11px] text-ink-gray-4 shrink-0">{{ entry.group }}</span>
-							</div>
-							<kbd
-								v-if="entry.shortcut"
-								class="text-[10px] px-1.5 py-0.5 rounded-1 bg-surface-gray-2 text-ink-gray-5 shrink-0"
-							>
-								{{ entry.shortcut }}
-							</kbd>
-						</button>
+	<Dialog
+		v-model:open="open"
+		size="lg"
+		bare
+		:show-close-button="false"
+	>
+		<div class="flex flex-col max-h-[65vh] overflow-hidden bg-surface-elevation-1 rounded-7">
+			<div class="flex items-center gap-2 px-3 py-2.5 border-b border-outline-gray-1">
+				<TextInput
+					ref="inputRef"
+					v-model="query"
+					type="search"
+					variant="subtle"
+					placeholder="Search shapes, frames, connectors, or actions..."
+					class="flex-1"
+					@keydown.down.prevent="moveHighlight(1)"
+					@keydown.up.prevent="moveHighlight(-1)"
+					@keydown.enter.prevent="runHighlighted"
+					@keydown.escape.stop="open = false"
+				>
+					<template #prefix>
+						<span class="lucide-search size-4 text-ink-gray-5" />
 					</template>
-					<p v-else class="text-xs text-ink-gray-5 text-center py-8">
-						No matching commands or shapes
-					</p>
-				</div>
+				</TextInput>
+				<kbd class="text-[10px] px-1.5 py-0.5 rounded-1 bg-surface-gray-2 text-ink-gray-5">
+					Esc
+				</kbd>
 			</div>
-		</template>
+			<div class="flex-1 overflow-y-auto p-1.5">
+				<template v-if="filteredEntries.length > 0">
+					<button
+						v-for="(entry, idx) in filteredEntries"
+						:key="entry.id"
+						type="button"
+						class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-3 text-left text-sm transition-colors"
+						:class="
+							idx === activeIndex
+								? 'bg-surface-gray-3 text-ink-gray-9'
+								: 'text-ink-gray-7 hover:bg-surface-gray-2'
+						"
+						@mouseenter="activeIndex = idx"
+						@click="execute(entry)"
+					>
+						<div class="flex items-center gap-2.5 min-w-0">
+							<span :class="entry.icon" class="size-4 text-ink-gray-5 shrink-0" />
+							<span class="truncate">{{ entry.label }}</span>
+							<span class="text-[11px] text-ink-gray-4 shrink-0">{{ entry.group }}</span>
+						</div>
+						<kbd
+							v-if="entry.shortcut"
+							class="text-[10px] px-1.5 py-0.5 rounded-1 bg-surface-gray-2 text-ink-gray-5 shrink-0"
+						>
+							{{ entry.shortcut }}
+						</kbd>
+					</button>
+				</template>
+				<p v-else class="text-xs text-ink-gray-5 text-center py-8">
+					No matching commands or shapes
+				</p>
+			</div>
+		</div>
 	</Dialog>
 </template>
 

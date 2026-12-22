@@ -176,61 +176,53 @@
 
 		<!-- Create New Space Dialog -->
 		<Dialog
-			v-model="isCreateDialogOpen"
-			:options="{
-				title: 'Create New Space',
-				size: 'sm',
-				actions: [
-					{
-						label: 'Create',
-						variant: 'solid',
-						theme: 'gray',
-						loading: isCreating,
-						onClick: confirmCreateSpace,
-					},
-				],
-			}"
+			v-model:open="isCreateDialogOpen"
+			title="Create New Space"
+			size="sm"
+			:actions="[
+				{
+					label: 'Create',
+					variant: 'solid',
+					theme: 'gray',
+					loading: isCreating,
+					onClick: confirmCreateSpace,
+				},
+			]"
 		>
-			<template #body-content>
-				<div class="space-y-3 py-1">
-					<TextInput
-						v-model="newSpaceTitle"
-						label="Space Name"
-						placeholder="e.g. Order Approval Flow"
-						variant="outline"
-						@keydown.enter="confirmCreateSpace"
-					/>
-				</div>
-			</template>
+			<div class="space-y-3 py-1">
+				<TextInput
+					v-model="newSpaceTitle"
+					label="Space Name"
+					placeholder="e.g. Order Approval Flow"
+					variant="outline"
+					@keydown.enter="confirmCreateSpace"
+				/>
+			</div>
 		</Dialog>
 
 		<!-- Rename Space Dialog -->
 		<Dialog
-			v-model="isRenameDialogOpen"
-			:options="{
-				title: 'Rename Space',
-				size: 'sm',
-				actions: [
-					{
-						label: 'Save',
-						variant: 'solid',
-						theme: 'gray',
-						loading: isRenaming,
-						onClick: confirmRenameSpace,
-					},
-				],
-			}"
+			v-model:open="isRenameDialogOpen"
+			title="Rename Space"
+			size="sm"
+			:actions="[
+				{
+					label: 'Save',
+					variant: 'solid',
+					theme: 'gray',
+					loading: isRenaming,
+					onClick: confirmRenameSpace,
+				},
+			]"
 		>
-			<template #body-content>
-				<div class="space-y-3 py-1">
-					<TextInput
-						v-model="renameTitle"
-						label="Space Name"
-						variant="outline"
-						@keydown.enter="confirmRenameSpace"
-					/>
-				</div>
-			</template>
+			<div class="space-y-3 py-1">
+				<TextInput
+					v-model="renameTitle"
+					label="Space Name"
+					variant="outline"
+					@keydown.enter="confirmRenameSpace"
+				/>
+			</div>
 		</Dialog>
 	</div>
 </template>
