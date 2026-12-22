@@ -27,7 +27,58 @@
 			<div class="col-span-1 flex justify-between flex-col gap-4 items-start">
 				<div ref="sidebarRef" class="flex justify-between flex-col gap-3 items-center pt-10">
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-layout-template" tooltip="Templates" />
-					<Button variant="subtle" theme="gray" size="md" icon="lucide-frame" tooltip="Frames" />
+					<Popover v-model:open="isFramesPopoverOpen" trigger="manual" side="right" align="start"
+						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
+						<template #trigger>
+							<div @mouseenter="openFramesPopover" @mouseleave="scheduleCloseFramesPopover">
+								<Button variant="subtle" theme="gray" size="md" icon="lucide-frame"
+									aria-label="Frames" />
+							</div>
+						</template>
+						<template #default="{ close }">
+							<div class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
+								@mouseenter="cancelCloseFramesPopover" @mouseleave="scheduleCloseFramesPopover">
+								<div class="flex justify-between items-center shrink-0">
+									<h1 class="text-ink-gray-5 text-md font-medium">Frames</h1>
+									<div class="flex gap-1">
+										<Button variant="ghost" theme="gray" size="sm" icon="lucide-x"
+											class="!text-ink-gray-6" @click="close" />
+									</div>
+								</div>
+								<TextInput v-model="framesSearchQuery" variant="outline" type="search"
+									placeholder="Search frames" aria-label="Search frames" class="w-full shrink-0">
+									<template #prefix>
+										<span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
+									</template>
+								</TextInput>
+								<!-- Categorized Frames -->
+								<div v-if="groupedFrames.length"
+									class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
+									<div v-for="group in groupedFrames" :key="group.id" class="space-y-2">
+										<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
+										<div class="grid grid-cols-2 gap-2">
+											<button v-for="frame in group.frames" :key="frame.type" type="button"
+												:aria-label="frame.label"
+												class="flex flex-col items-center gap-1 p-2 rounded-4 hover:bg-surface-gray-2 transition-colors cursor-pointer">
+												<div class="w-16 h-11 flex items-center justify-center text-ink-gray-5">
+													<FrameRenderer :frame="frame" />
+												</div>
+												<span class="text-xs font-medium text-ink-gray-7 truncate w-full text-center">
+													{{ frame.label }}
+												</span>
+												<span class="text-[10px] text-ink-gray-5 leading-none">
+													{{ frame.subtitle }}
+												</span>
+											</button>
+										</div>
+									</div>
+								</div>
+								<p v-else class="text-xs text-ink-gray-5 text-center py-4 shrink-0">
+									No frames found
+								</p>
+							</div>
+						</template>
+					</Popover>
 					<Popover v-model:open="isShapesPopoverOpen" trigger="manual" side="right" align="start"
 						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
 						<template #trigger>
@@ -249,6 +300,7 @@ import { Button, Avatar, Breadcrumbs, TabButtons, toast, Slider, Popover, TextIn
 import { ShapeRenderer, shapeCategories, shapes } from '@/shapes/registry';
 import { ConnectorRenderer, connectorCategories, connectors } from '@/connectors/registry';
 import { DEFAULT_FONT_ID, TextRenderer, fonts, resolveFontFamily, textCategories, textPresets } from '@/text/registry';
+import { FrameRenderer, frameCategories, frames } from '@/frames/registry';
 
 // Property Tabs
 const activePropertyTab = ref('style')
@@ -286,6 +338,55 @@ function toggleSave() {
 	}
 }
 
+// Frames
+const isFramesPopoverOpen = ref(false)
+let closeFramesTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelCloseFramesPopover() {
+	if (closeFramesTimer) {
+		clearTimeout(closeFramesTimer)
+		closeFramesTimer = null
+	}
+}
+
+function openFramesPopover() {
+	cancelCloseFramesPopover()
+	cancelCloseShapesPopover()
+	cancelCloseTextPopover()
+	cancelCloseConnectorsPopover()
+	isShapesPopoverOpen.value = false
+	isTextPopoverOpen.value = false
+	isConnectorsPopoverOpen.value = false
+	isFramesPopoverOpen.value = true
+}
+
+function scheduleCloseFramesPopover() {
+	cancelCloseFramesPopover()
+	closeFramesTimer = setTimeout(() => {
+		isFramesPopoverOpen.value = false
+	}, 150)
+}
+
+const framesSearchQuery = ref('')
+const filteredFrames = computed(() => {
+	const query = framesSearchQuery.value.trim().toLowerCase()
+	if (!query) return frames
+	return frames.filter((frame) => {
+		const haystack = [frame.label, frame.subtitle, frame.type, frame.category, ...(frame.keywords ?? [])]
+			.join(' ')
+			.toLowerCase()
+		return haystack.includes(query)
+	})
+})
+const groupedFrames = computed(() =>
+	frameCategories
+		.map((cat) => ({
+			...cat,
+			frames: filteredFrames.value.filter((frame) => frame.category === cat.id),
+		}))
+		.filter((group) => group.frames.length > 0),
+)
+
 // Shapes
 const sidebarRef = ref<HTMLElement | null>(null)
 const isShapesPopoverOpen = ref(false)
@@ -300,8 +401,10 @@ function cancelCloseShapesPopover() {
 
 function openShapesPopover() {
 	cancelCloseShapesPopover()
+	cancelCloseFramesPopover()
 	cancelCloseTextPopover()
 	cancelCloseConnectorsPopover()
+	isFramesPopoverOpen.value = false
 	isTextPopoverOpen.value = false
 	isConnectorsPopoverOpen.value = false
 	isShapesPopoverOpen.value = true
@@ -327,8 +430,10 @@ function cancelCloseConnectorsPopover() {
 
 function openConnectorsPopover() {
 	cancelCloseConnectorsPopover()
+	cancelCloseFramesPopover()
 	cancelCloseShapesPopover()
 	cancelCloseTextPopover()
+	isFramesPopoverOpen.value = false
 	isShapesPopoverOpen.value = false
 	isTextPopoverOpen.value = false
 	isConnectorsPopoverOpen.value = true
@@ -347,8 +452,10 @@ function cancelCloseTextPopover() {
 
 function openTextPopover() {
 	cancelCloseTextPopover()
+	cancelCloseFramesPopover()
 	cancelCloseShapesPopover()
 	cancelCloseConnectorsPopover()
+	isFramesPopoverOpen.value = false
 	isShapesPopoverOpen.value = false
 	isConnectorsPopoverOpen.value = false
 	isTextPopoverOpen.value = true
@@ -409,6 +516,7 @@ const groupedConnectors = computed(() =>
 )
 
 onBeforeUnmount(() => {
+	cancelCloseFramesPopover()
 	cancelCloseShapesPopover()
 	cancelCloseTextPopover()
 	cancelCloseConnectorsPopover()
