@@ -1,6 +1,8 @@
 @import 'frappe-ui/style.css';
 
 :root {
+  --scribble-primary: #551db5;
+  --scribble-primary-hover: #461796;
   --scribble-canvas-bg: transparent;
   --scribble-grid-dot: rgb(115 115 115 / 0.25);
   --scribble-grid-line: rgb(115 115 115 / 0.14);

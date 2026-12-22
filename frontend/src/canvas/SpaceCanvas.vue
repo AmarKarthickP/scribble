@@ -21,7 +21,7 @@
 				<div
 					v-if="item.kind === 'group'"
 					class="absolute pointer-events-auto"
-					:class="isSelected(item.id) ? 'outline outline-1 outline-dashed outline-blue-400' : ''"
+					:class="isSelected(item.id) ? 'outline outline-1 outline-dashed outline-primary-400' : ''"
 					:style="boxContainerStyle(item)"
 					@pointerdown.stop="onItemPointerDown($event, item)"
 				/>
@@ -39,7 +39,7 @@
 						v-if="store.editingId === item.id && store.editingKind === 'frame'"
 						:ref="bindEditInput"
 						:value="item.label"
-						class="absolute -top-6 left-0 text-[11px] font-medium bg-surface-base border border-blue-500 rounded-1 px-1.5 py-0.5 text-ink-gray-8 outline-none min-w-[80px] select-text"
+						class="absolute -top-6 left-0 text-[11px] font-medium bg-surface-base border border-primary rounded-1 px-1.5 py-0.5 text-ink-gray-8 outline-none min-w-[80px] select-text"
 						@pointerdown.stop
 						@input="store.setFrameLabel(item.id, ($event.target as HTMLInputElement).value)"
 						@blur="finishEditing"
@@ -238,7 +238,7 @@
 						v-if="isSelected(entry.item.id)"
 						:d="entry.route.d"
 						fill="none"
-						stroke="#3b82f6"
+						stroke="var(--scribble-primary)"
 						:stroke-width="entry.item.properties.strokeWidth + 6"
 						stroke-opacity="0.22"
 						stroke-linecap="round"
@@ -278,7 +278,7 @@
 					v-if="liveConnectorPath"
 					:d="liveConnectorPath"
 					fill="none"
-					stroke="#2563eb"
+					stroke="var(--scribble-primary)"
 					stroke-width="2"
 					stroke-dasharray="5 4"
 					stroke-linecap="round"
@@ -307,7 +307,7 @@
 						:ref="bindEditInput"
 						:value="entry.item.label?.text ?? ''"
 						placeholder="Label..."
-						class="px-2 py-0.5 text-xs font-medium rounded-1 border border-blue-500 bg-surface-base text-ink-gray-8 outline-none text-center min-w-[60px] shadow-sm select-text"
+						class="px-2 py-0.5 text-xs font-medium rounded-1 border border-primary bg-surface-base text-ink-gray-8 outline-none text-center min-w-[60px] shadow-sm select-text"
 						@pointerdown.stop
 						@input="
 							store.setConnectorLabelText(entry.item.id, ($event.target as HTMLInputElement).value)
@@ -334,8 +334,8 @@
 					class="absolute -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none transition-transform"
 					:class="
 						isSnappedPort(port)
-							? 'w-3.5 h-3.5 bg-blue-500 border-2 border-white scale-125 shadow'
-							: 'w-2.5 h-2.5 bg-white border-2 border-blue-500/80'
+							? 'w-3.5 h-3.5 bg-primary border-2 border-white scale-125 shadow'
+							: 'w-2.5 h-2.5 bg-white border-2 border-primary/80'
 					"
 					:style="{
 						left: `${port.point.x}px`,
@@ -346,7 +346,7 @@
 			<!-- Dynamic snapped edge indicator -->
 			<div
 				v-if="snapIndicator && !snapIndicator.isPort"
-				class="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-500 border-2 border-white shadow pointer-events-none"
+				class="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary border-2 border-white shadow pointer-events-none"
 				:style="{
 					left: `${snapIndicator.point.x}px`,
 					top: `${snapIndicator.point.y}px`,
@@ -361,7 +361,7 @@
 				:style="selectionBoxStyle(singleSelectedBox)"
 			>
 				<div
-					class="absolute -inset-px border-2 border-blue-500 rounded-1"
+					class="absolute -inset-px border-2 border-primary rounded-1"
 					:class="singleSelectedBox.locked ? 'border-amber-500 border-dashed' : ''"
 					:style="
 						singleSelectedBox.kind === 'frame'
@@ -376,17 +376,17 @@
 						<button
 							type="button"
 							title="Drag to rotate (Shift snaps 15°)"
-							class="w-3.5 h-3.5 rounded-full bg-white border-2 border-blue-500 cursor-grab active:cursor-grabbing pointer-events-auto shadow-sm hover:scale-110 transition-transform"
+							class="w-3.5 h-3.5 rounded-full bg-white border-2 border-primary cursor-grab active:cursor-grabbing pointer-events-auto shadow-sm hover:scale-110 transition-transform"
 							@pointerdown.stop="startRotate($event, singleSelectedBox)"
 						/>
-						<div class="w-px h-2.5 bg-blue-500/70" />
+						<div class="w-px h-2.5 bg-primary/70" />
 					</div>
 
 					<!-- 8 Resize handles -->
 					<span
 						v-for="handle in resizeHandles"
 						:key="handle.id"
-						class="absolute bg-white border-2 border-blue-500 rounded-1 pointer-events-auto hover:scale-125 transition-transform"
+						class="absolute bg-white border-2 border-primary rounded-1 pointer-events-auto hover:scale-125 transition-transform"
 						:class="handle.className"
 						:style="handleScaleStyle"
 						@pointerdown.stop="startResize($event, singleSelectedBox, handle.id)"
@@ -399,7 +399,7 @@
 							:key="q.side"
 							type="button"
 							:title="`Click to add connected shape (${q.side}) or drag to connect`"
-							class="absolute w-5 h-5 rounded-full bg-blue-500/90 hover:bg-blue-600 text-white flex items-center justify-center shadow pointer-events-auto opacity-80 hover:opacity-100 hover:scale-110 transition-all cursor-crosshair"
+							class="absolute w-5 h-5 rounded-full bg-primary/90 hover:bg-primary-700 text-white flex items-center justify-center shadow pointer-events-auto opacity-80 hover:opacity-100 hover:scale-110 transition-all cursor-crosshair"
 							:class="q.className"
 							@pointerdown.stop="onQuickAddPointerDown($event, singleSelectedBox, q.side)"
 						>
@@ -411,7 +411,7 @@
 				<!-- Live dimension / angle badge during drag/resize/rotate -->
 				<div
 					v-if="statusPill"
-					class="absolute left-1/2 -bottom-7 -translate-x-1/2 px-1.5 py-0.5 rounded-1 bg-blue-600 text-white text-[10px] font-semibold tabular-nums whitespace-nowrap shadow"
+					class="absolute left-1/2 -bottom-7 -translate-x-1/2 px-1.5 py-0.5 rounded-1 bg-primary text-white text-[10px] font-semibold tabular-nums whitespace-nowrap shadow"
 				>
 					{{ statusPill }}
 				</div>
@@ -420,7 +420,7 @@
 			<!-- Multi-Selection Bounding Box -->
 			<div
 				v-if="store.selectedItems.length > 1 && store.selectionBounds"
-				class="absolute border border-dashed border-blue-500 bg-blue-500/5 pointer-events-none z-20"
+				class="absolute border border-dashed border-primary bg-primary/5 pointer-events-none z-20"
 				:style="{
 					left: `${store.selectionBounds.x - 4}px`,
 					top: `${store.selectionBounds.y - 4}px`,
@@ -433,8 +433,8 @@
 			<template v-if="singleSelectedConnectorRoute && !singleSelectedConnectorRoute.item.locked">
 				<!-- Endpoint handles -->
 				<span
-					class="absolute w-3.5 h-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-blue-500 cursor-crosshair pointer-events-auto z-20 shadow-sm hover:scale-125 transition-transform"
-					:class="singleSelectedConnectorRoute.item.start.binding ? 'bg-blue-500' : 'bg-white'"
+					class="absolute w-3.5 h-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary cursor-crosshair pointer-events-auto z-20 shadow-sm hover:scale-125 transition-transform"
+					:class="singleSelectedConnectorRoute.item.start.binding ? 'bg-primary' : 'bg-white'"
 					:style="{
 						left: `${singleSelectedConnectorRoute.resolved.start.x}px`,
 						top: `${singleSelectedConnectorRoute.resolved.start.y}px`,
@@ -443,8 +443,8 @@
 					@pointerdown.stop="startDragEndpoint($event, singleSelectedConnectorRoute.item, 'start')"
 				/>
 				<span
-					class="absolute w-3.5 h-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-blue-500 cursor-crosshair pointer-events-auto z-20 shadow-sm hover:scale-125 transition-transform"
-					:class="singleSelectedConnectorRoute.item.end.binding ? 'bg-blue-500' : 'bg-white'"
+					class="absolute w-3.5 h-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary cursor-crosshair pointer-events-auto z-20 shadow-sm hover:scale-125 transition-transform"
+					:class="singleSelectedConnectorRoute.item.end.binding ? 'bg-primary' : 'bg-white'"
 					:style="{
 						left: `${singleSelectedConnectorRoute.resolved.end.x}px`,
 						top: `${singleSelectedConnectorRoute.resolved.end.y}px`,
@@ -456,7 +456,7 @@
 				<span
 					v-for="bh in singleSelectedConnectorRoute.route.bendHandles"
 					:key="`bend-${bh.index}`"
-					class="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white border-2 border-blue-400 pointer-events-auto z-20 shadow-sm hover:bg-blue-100"
+					class="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white border-2 border-primary-400 pointer-events-auto z-20 shadow-sm hover:bg-primary-100"
 					:class="bh.orientation === 'horizontal' ? 'cursor-ns-resize' : 'cursor-ew-resize'"
 					:style="{
 						left: `${bh.point.x}px`,
@@ -476,7 +476,7 @@
 		<!-- Screen-Space Marquee Selection Box -->
 		<div
 			v-if="marqueeRect"
-			class="absolute border border-blue-500 bg-blue-500/10 pointer-events-none z-30"
+			class="absolute border border-primary bg-primary/10 pointer-events-none z-30"
 			:style="{
 				left: `${marqueeRect.x}px`,
 				top: `${marqueeRect.y}px`,

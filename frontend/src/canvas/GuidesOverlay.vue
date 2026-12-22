@@ -135,6 +135,6 @@ function toScreenY(worldY: number): number {
 function guideColor(kind: GuideLine['kind']): string {
 	if (kind === 'spacing') return '#e11d48'
 	if (kind === 'center') return '#8b5cf6'
-	return '#2563eb'
+	return 'var(--scribble-primary)'
 }
 </script>
