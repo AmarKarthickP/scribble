@@ -1,6 +1,6 @@
 <template>
 	<svg
-		viewBox="0 0 48 32"
+		:viewBox="viewBox"
 		width="100%"
 		height="100%"
 		fill="none"
@@ -115,7 +115,11 @@ const props = defineProps<{
 	properties?: Partial<ConnectorProperties>
 	/** Optional override path for live canvas connectors */
 	d?: string
+	/** Optional override viewBox for live canvas connectors */
+	viewBox?: string
 }>()
+
+const viewBox = computed(() => props.viewBox ?? '0 0 48 32')
 
 const uid = useId()
 

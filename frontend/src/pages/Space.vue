@@ -1,8 +1,11 @@
 <template>
-	<div class="bg-surface-base bg-dot-grid">
+	<div class="fixed inset-0 w-screen h-screen overflow-hidden bg-surface-base bg-dot-grid">
+		<!-- Canvas -->
+		<SpaceCanvas :tool="activeCavasToolBarTab" />
+
 		<!-- Navbar -->
-		<div class="p-4 flex items-center justify-between">
-			<div class="flex items-center gap-5">
+		<div class="fixed top-0 inset-x-0 z-20 p-4 flex items-center justify-between pointer-events-none">
+			<div class="flex items-center gap-5 pointer-events-auto">
 				<img src="../../../scribble/public/images/arrow+text-horizontal.png" alt="" class="h-10" />
 				<div>
 					<Breadcrumbs :items="[
@@ -11,21 +14,22 @@
 					]" />
 				</div>
 			</div>
-			<div class="flex gap-3 items-center">
+			<div class="flex gap-3 items-center pointer-events-auto">
 				<Button v-if="!isSaved" variant="outline" theme="gray" size="sm" icon="lucide-save"
 					@click="toggleSave" />
 				<Button v-else variant="outline" theme="gray" size="sm" icon="lucide-save-check" @click="toggleSave" />
-				<Button variant="outline" theme="gray" size="sm" icon="lucide-undo-2" />
-				<Button variant="outline" theme="gray" size="sm" icon="lucide-redo-2" />
+				<Button variant="outline" theme="gray" size="sm" icon="lucide-undo-2"
+					:disabled="!canvas.canUndo" @click="canvas.undo()" />
+				<Button variant="outline" theme="gray" size="sm" icon="lucide-redo-2"
+					:disabled="!canvas.canRedo" @click="canvas.redo()" />
 				<Button variant="subtle" theme="gray" size="sm" label="Share" icon-left="lucide-share-2" />
 				<Button variant="solid" theme="gray" size="sm" label="Publish" icon-left="lucide-upload" />
 			</div>
 		</div>
 
-		<div class="grid grid-cols-12 h-[90vh] px-4 pb-4">
-			<!-- Primary Sidebar -->
-			<div class="col-span-1 flex justify-between flex-col gap-4 items-start">
-				<div ref="sidebarRef" class="flex justify-between flex-col gap-3 items-center pt-10">
+		<!-- Primary Sidebar -->
+		<div class="fixed left-4 top-[4.5rem] bottom-4 z-20 flex flex-col justify-between items-start pointer-events-none">
+			<div ref="sidebarRef" class="flex flex-col gap-3 items-center pt-10 pointer-events-auto">
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-layout-template" tooltip="Templates" />
 					<Popover v-model:open="isFramesPopoverOpen" trigger="manual" side="right" align="start"
 						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
@@ -59,7 +63,8 @@
 										<div class="grid grid-cols-2 gap-2">
 											<button v-for="frame in group.frames" :key="frame.type" type="button"
 												:aria-label="frame.label"
-												class="flex flex-col items-center gap-1 p-2 rounded-4 hover:bg-surface-gray-2 transition-colors cursor-pointer">
+												class="flex flex-col items-center gap-1 p-2 rounded-4 hover:bg-surface-gray-2 transition-colors cursor-pointer"
+												@click="handleAddFrame(frame, close)">
 												<div class="w-16 h-11 flex items-center justify-center text-ink-gray-5">
 													<FrameRenderer :frame="frame" />
 												</div>
@@ -111,7 +116,8 @@
 											<Tooltip v-for="shape in group.shapes" :key="shape.type" :text="shape.label" side="bottom"
 												:hover-delay="200">
 												<button type="button" :aria-label="shape.label"
-													class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer">
+													class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer"
+													@click="handleAddShape(shape, close)">
 													<!-- Shape Preview -->
 													<div class="w-10 h-9 flex items-center justify-center text-ink-gray-5">
 														<ShapeRenderer :shape="shape" />
@@ -161,7 +167,8 @@
 										<div class="flex flex-col gap-1">
 											<button v-for="preset in group.presets" :key="preset.type" type="button"
 												:aria-label="preset.label"
-												class="w-full text-left px-2 py-1.5 rounded-4 text-ink-gray-7 hover:bg-surface-gray-2 transition-colors cursor-pointer">
+												class="w-full text-left px-2 py-1.5 rounded-4 text-ink-gray-7 hover:bg-surface-gray-2 transition-colors cursor-pointer"
+												@click="handleAddText(preset, close)">
 												<TextRenderer :preset="preset" />
 											</button>
 										</div>
@@ -207,7 +214,8 @@
 											<Tooltip v-for="connector in group.connectors" :key="connector.type"
 												:text="connector.label" side="bottom" :hover-delay="200">
 												<button type="button" :aria-label="connector.label"
-													class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer">
+													class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer"
+													@click="handleAddConnector(connector, close)">
 													<!-- Connector Preview -->
 													<div class="w-10 h-8 flex items-center justify-center text-ink-gray-5">
 														<ConnectorRenderer :connector="connector" />
@@ -226,68 +234,55 @@
 					<Button disabled variant="subtle" theme="gray" size="md" icon="lucide-cloud-upload" tooltip="In Progress" />
 					<Button disabled variant="subtle" theme="gray" size="md" icon="lucide-code-xml" tooltip="In Progress" />
 				</div>
-				<div class="flex justify-between flex-col gap-3 items-center">
+				<div class="flex flex-col gap-3 items-center pointer-events-auto">
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-settings" />
 					<Avatar src="../assets/people/amar-karthick-p.png" label="Amar Karthick P" size="xl" theme="blue" />
 				</div>
-			</div>
+		</div>
 
-			<!-- Scribble -->
-			<div class="col-span-9 flex items-center justify-center">
-				<!-- Router View -->
-				<div class="pb-20">
-					<img src="../../../scribble/public/images/arrow+text-vertical.png" alt="Scribble"
-						class="h-[400px]" />
+		<!-- Bottom Canvas Toolbar -->
+		<div class="fixed bottom-4 left-16 right-[17rem] z-20 flex justify-between items-center pointer-events-none">
+			<div class="flex gap-3 items-center pointer-events-auto">
+				<Button variant="subtle" theme="gray" size="md" icon="lucide-maximize" tooltip="Full Screen" />
+				<div class="w-32 bg-surface-gray-3 rounded-4 p-2">
+					<Slider :min="0" :max="100" value=80 tooltip="Zoom" />
 				</div>
-				<div class="absolute bottom-5 left-15 w-[77.5vw]">
-					<div class="flex justify-between items-center">
-						<div class="flex gap-3 items-center">
-							<Button variant="subtle" theme="gray" size="md" icon="lucide-maximize"
-								tooltip="Full Screen" />
-							<div class="w-32 bg-surface-gray-3 rounded-4 p-2">
-								<Slider :min="0" :max="100" value=80 tooltip="Zoom" />
-							</div>
-							<Button variant="subtle" theme="gray" size="md" icon="lucide-map" tooltip="Mini Map" />
-						</div>
-						<div>
-							<TabButtons v-model="activeCavasToolBarTab" :options="cavasToolBarTab" variant="subtle"
-								size="md" />
-						</div>
-						<div class="flex gap-3">
-							<Button variant="subtle" theme="gray" size="md" icon="lucide-layers" tooltip="Layers" />
-							<Button variant="subtle" theme="gray" size="md" icon="lucide-focus" tooltip="Zen Mode" />
-						</div>
-					</div>
+				<Button variant="subtle" theme="gray" size="md" icon="lucide-map" tooltip="Mini Map" />
+			</div>
+			<div class="pointer-events-auto">
+				<TabButtons v-model="activeCavasToolBarTab" :options="cavasToolBarTab" variant="subtle" size="md" />
+			</div>
+			<div class="flex gap-3 pointer-events-auto">
+				<Button variant="subtle" theme="gray" size="md" icon="lucide-layers" tooltip="Layers" />
+				<Button variant="subtle" theme="gray" size="md" icon="lucide-focus" tooltip="Zen Mode" />
+			</div>
+		</div>
+
+		<!-- Format -->
+		<div class="fixed top-[4.5rem] right-4 bottom-4 w-60 z-20 rounded-4 bg-surface-sidebar px-4 py-2 space-y-1 shadow-sm overflow-y-auto">
+			<div class="flex justify-between items-center">
+				<h1 class="text-ink-gray-5 text-md font-medium">Format</h1>
+				<div class="flex gap-1">
+					<Button variant="ghost" theme="gray" size="sm" icon="lucide-lock-keyhole-open" tooltip="Lock"
+						class="!text-ink-gray-6" />
+					<Button variant="ghost" theme="gray" size="sm" icon="lucide-panel-right-close" tooltip="Hide"
+						class="!text-ink-gray-6" />
 				</div>
 			</div>
-
-			<!-- Format -->
-			<div class="col-span-2 rounded-4 bg-surface-sidebar px-4 py-2 space-y-1">
-				<div class="flex justify-between items-center ">
-					<h1 class="text-ink-gray-5 text-md font-medium">Format</h1>
-					<div class="flex gap-1">
-						<Button variant="ghost" theme="gray" size="sm" icon="lucide-lock-keyhole-open" tooltip="Lock"
-							class="!text-ink-gray-6" />
-						<Button variant="ghost" theme="gray" size="sm" icon="lucide-panel-right-close" tooltip="Hide"
-							class="!text-ink-gray-6" />
-					</div>
-				</div>
-				<div class="flex items-center justify-center">
-					<TabButtons v-model="activePropertyTab" :options="propertyTabOptions" variant="underline" />
-				</div>
-				<div v-if="activePropertyTab === 'text'" class="pt-3 space-y-3">
-					<div class="space-y-1.5">
-						<label class="text-xs font-medium text-ink-gray-6">Font Family</label>
-						<Select v-model="selectedFontFamily" :options="fontSelectOptions" size="sm"
-							variant="outline" class="w-full"
-							:style="{ fontFamily: resolveFontFamily(selectedFontFamily) }">
-							<template #item-label="{ item }">
-								<span class="truncate text-sm" :style="{ fontFamily: item.family }">
-									{{ item.label }}
-								</span>
-							</template>
-						</Select>
-					</div>
+			<div class="flex items-center justify-center">
+				<TabButtons v-model="activePropertyTab" :options="propertyTabOptions" variant="underline" />
+			</div>
+			<div v-if="activePropertyTab === 'text'" class="pt-3 space-y-3">
+				<div class="space-y-1.5">
+					<label class="text-xs font-medium text-ink-gray-6">Font Family</label>
+					<Select v-model="selectedFontFamily" :options="fontSelectOptions" size="sm" variant="outline"
+						class="w-full" :style="{ fontFamily: resolveFontFamily(selectedFontFamily) }">
+						<template #item-label="{ item }">
+							<span class="truncate text-sm" :style="{ fontFamily: item.family }">
+								{{ item.label }}
+							</span>
+						</template>
+					</Select>
 				</div>
 			</div>
 		</div>
@@ -295,12 +290,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Button, Avatar, Breadcrumbs, TabButtons, toast, Slider, Popover, TextInput, Tooltip, Select } from 'frappe-ui';
-import { ShapeRenderer, shapeCategories, shapes } from '@/shapes/registry';
-import { ConnectorRenderer, connectorCategories, connectors } from '@/connectors/registry';
-import { DEFAULT_FONT_ID, TextRenderer, fonts, resolveFontFamily, textCategories, textPresets } from '@/text/registry';
-import { FrameRenderer, frameCategories, frames } from '@/frames/registry';
+import SpaceCanvas from '@/canvas/SpaceCanvas.vue';
+import { useCanvasStore } from '@/stores/canvas';
+import { ShapeRenderer, shapeCategories, shapes, type ShapeDefinition } from '@/shapes/registry';
+import { ConnectorRenderer, connectorCategories, connectors, type ConnectorDefinition } from '@/connectors/registry';
+import { DEFAULT_FONT_ID, TextRenderer, fonts, resolveFontFamily, textCategories, textPresets, type TextDefinition } from '@/text/registry';
+import { FrameRenderer, frameCategories, frames, type FrameDefinition } from '@/frames/registry';
+
+const canvas = useCanvasStore()
 
 // Property Tabs
 const activePropertyTab = ref('style')
@@ -317,6 +316,50 @@ const fontSelectOptions = fonts.map((font) => ({
 	value: font.id,
 	family: font.family,
 }))
+
+watch(
+	() => canvas.selectedItem,
+	(item) => {
+		if (item?.kind === 'text') {
+			selectedFontFamily.value = item.properties.fontFamily
+			activePropertyTab.value = 'text'
+		}
+	},
+)
+
+watch(selectedFontFamily, (fontId) => {
+	if (
+		canvas.selectedItem?.kind === 'text' &&
+		canvas.selectedItem.properties.fontFamily !== fontId
+	) {
+		canvas.updateSelectedTextProperties({ fontFamily: fontId })
+	}
+})
+
+function handleAddFrame(frame: FrameDefinition, close: () => void) {
+	canvas.addFrame(frame)
+	activeCavasToolBarTab.value = 'select'
+	close()
+}
+
+function handleAddShape(shape: ShapeDefinition, close: () => void) {
+	canvas.addShape(shape)
+	activeCavasToolBarTab.value = 'select'
+	close()
+}
+
+function handleAddText(preset: TextDefinition, close: () => void) {
+	canvas.addText(preset, { fontFamily: selectedFontFamily.value })
+	activeCavasToolBarTab.value = 'select'
+	activePropertyTab.value = 'text'
+	close()
+}
+
+function handleAddConnector(connector: ConnectorDefinition, close: () => void) {
+	canvas.addConnector(connector)
+	activeCavasToolBarTab.value = 'select'
+	close()
+}
 
 // Canvas Tool Tabs
 const activeCavasToolBarTab = ref('select')
