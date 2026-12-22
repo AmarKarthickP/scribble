@@ -223,8 +223,8 @@
 							</div>
 						</template>
 					</Popover>
-					<Button variant="subtle" theme="gray" size="md" icon="lucide-cloud-upload" tooltip="Upload" />
-					<Button variant="subtle" theme="gray" size="md" icon="lucide-code-xml" tooltip="Embed" />
+					<Button disabled variant="subtle" theme="gray" size="md" icon="lucide-cloud-upload" tooltip="In Progress" />
+					<Button disabled variant="subtle" theme="gray" size="md" icon="lucide-code-xml" tooltip="In Progress" />
 				</div>
 				<div class="flex justify-between flex-col gap-3 items-center">
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-settings" />
