@@ -120,7 +120,8 @@ const emit = defineEmits<{
 	'open-share': []
 	'open-publish': []
 	'open-history': []
-	'select-tool': [tool: 'select' | 'hand' | 'connector' | 'text']
+	'open-note': []
+	'select-tool': [tool: 'select' | 'hand' | 'connector' | 'text' | 'pen']
 }>()
 
 const store = useCanvasStore()
@@ -289,6 +290,66 @@ const entries = computed<PaletteEntry[]>(() => {
 			icon: 'lucide-history',
 			keywords: ['version', 'history', 'snapshot', 'restore'],
 			run: () => emit('open-history'),
+		},
+		{
+			id: 'act-sticky',
+			label: 'Add Sticky Note',
+			group: 'Insert',
+			icon: 'lucide-sticky-note',
+			keywords: ['sticky', 'note', 'post-it', 'memo'],
+			run: () => {
+				store.addStickyNote()
+				emit('select-tool', 'select')
+			},
+		},
+		{
+			id: 'act-latex',
+			label: 'Add LaTeX Equation',
+			group: 'Insert',
+			icon: 'lucide-sigma',
+			keywords: ['latex', 'math', 'equation', 'formula', 'katex'],
+			run: () => {
+				store.addLatex('E = mc^2')
+				emit('select-tool', 'select')
+			},
+		},
+		{
+			id: 'act-pen',
+			label: 'Freehand Pen Tool',
+			group: 'Tool',
+			icon: 'lucide-pen-tool',
+			keywords: ['pen', 'draw', 'freehand', 'highlighter', 'ink'],
+			run: () => emit('select-tool', 'pen'),
+		},
+		{
+			id: 'act-note',
+			label: 'Attach / Edit Node Note',
+			group: 'Edit',
+			icon: 'lucide-file-text',
+			keywords: ['note', 'popup', 'markdown', 'sub-diagram', 'code'],
+			run: () => emit('open-note'),
+		},
+		{
+			id: 'act-layout-tb',
+			label: 'Auto-Layout (Top → Bottom)',
+			group: 'Arrange',
+			icon: 'lucide-network',
+			keywords: ['layout', 'tidy', 'auto', 'arrange', 'vertical'],
+			run: () => {
+				store.applyAutoLayout('TB')
+				store.fitToScreen()
+			},
+		},
+		{
+			id: 'act-layout-lr',
+			label: 'Auto-Layout (Left → Right)',
+			group: 'Arrange',
+			icon: 'lucide-git-branch',
+			keywords: ['layout', 'tidy', 'auto', 'arrange', 'horizontal'],
+			run: () => {
+				store.applyAutoLayout('LR')
+				store.fitToScreen()
+			},
 		},
 		{
 			id: 'act-clear',

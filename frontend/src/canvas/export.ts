@@ -1,3 +1,4 @@
+import { pointsToSvgPath } from '@/canvas/ink'
 import { getItemBounds, resolveConnectorPoints, unionRects } from '@/canvas/geometry'
 import { getPointAlongPolyline, routeConnector } from '@/canvas/router'
 import {
@@ -373,6 +374,58 @@ export function exportSceneToSvg(
 			boxesSvg.push(renderShapeSvg(item))
 		} else if (item.kind === 'text') {
 			boxesSvg.push(renderTextSvg(item))
+		} else if (item.kind === 'sticky') {
+			const pad = 12
+			const textEl = renderWrappedTextSvg(
+				item.content || '',
+				item.x + pad,
+				item.y + pad,
+				Math.max(0, item.width - pad * 2),
+				Math.max(0, item.height - pad * 2),
+				{
+					fontSize: item.fontSize ?? 14,
+					fontWeight: 400,
+					fontFamily: 'inter',
+					color: item.textColor || '#1f2937',
+					textAlign: 'left',
+					verticalAlign: 'top',
+					lineHeight: 1.45,
+				},
+			)
+			boxesSvg.push(
+				`<g opacity="${item.opacity ?? 1}"><rect x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" rx="8" fill="${escapeXml(item.color)}" stroke="#00000018" stroke-width="1" />${textEl}</g>`,
+			)
+		} else if (item.kind === 'freehand') {
+			const d = pointsToSvgPath(item.points, {
+				size: item.size,
+				isHighlighter: item.isHighlighter,
+			})
+			if (d) {
+				boxesSvg.push(
+					`<g opacity="${item.opacity ?? 1}" transform="translate(${item.x}, ${item.y})"><path d="${escapeXml(d)}" fill="${escapeXml(item.stroke)}" /></g>`,
+				)
+			}
+		} else if (item.kind === 'image') {
+			boxesSvg.push(
+				`<g opacity="${item.opacity ?? 1}"><image href="${escapeXml(item.src)}" x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" preserveAspectRatio="xMidYMid meet" /></g>`,
+			)
+		} else if (item.kind === 'latex') {
+			const textEl = renderWrappedTextSvg(
+				item.expression || '',
+				item.x + 8,
+				item.y + 8,
+				Math.max(0, item.width - 16),
+				Math.max(0, item.height - 16),
+				{
+					fontSize: Math.max(14, item.fontSize ?? 20),
+					fontWeight: 500,
+					fontFamily: 'serif',
+					color: item.color || (theme === 'dark' ? '#f5f5f5' : '#171717'),
+					textAlign: 'center',
+					verticalAlign: 'center',
+				},
+			)
+			boxesSvg.push(`<g opacity="${item.opacity ?? 1}">${textEl}</g>`)
 		} else if (isConnectorItem(item)) {
 			connectorsSvg.push(renderConnectorSvg(item, scene.items, theme, markers))
 		}

@@ -9,6 +9,7 @@
 			@open-command-palette="isCommandPaletteOpen = true"
 			@open-shortcuts="isShortcutsOpen = true"
 			@exit-zen="isZenMode = false"
+			@open-note="openNoteForItem"
 		/>
 
 		<!-- Navbar (slides in from top on open / slides up in Zen Mode) -->
@@ -607,7 +608,7 @@
 					size="md"
 					icon="lucide-map"
 					tooltip="Mini Map"
-					@click="toast.info('Mini Map arrives in Phase 3.')"
+					@click="isMinimapOpen = !isMinimapOpen"
 				/>
 			</div>
 			<div :class="isChromeHidden ? 'pointer-events-none' : 'pointer-events-auto'">
@@ -637,7 +638,7 @@
 					size="md"
 					icon="lucide-layers"
 					tooltip="Layers"
-					@click="toast.info('Layers panel arrives in Phase 3.')"
+					@click="isLayersOpen = !isLayersOpen"
 				/>
 				<Button
 					variant="subtle"
@@ -691,6 +692,7 @@
 			@open-share="isShareOpen = true"
 			@open-publish="isPublishOpen = true"
 			@open-history="isVersionDrawerOpen = true"
+			@open-note="() => { if (canvas.selectedId) openNoteForItem(canvas.selectedId) }"
 			@select-tool="(t) => (activeCanvasTool = t)"
 		/>
 
@@ -729,6 +731,21 @@
 			v-model="isVersionDrawerOpen"
 			:space-name="spaceName"
 		/>
+
+		<!-- Interactive Minimap -->
+		<Minimap
+			v-if="isMinimapOpen && !isChromeHidden"
+			@close="isMinimapOpen = false"
+		/>
+
+		<!-- Layers Panel -->
+		<LayersPanel v-model="isLayersOpen" />
+
+		<!-- Vexlio-style Popup Note Dialog -->
+		<NotePopover
+			v-model="isNoteOpen"
+			:item-id="noteTargetId"
+		/>
 	</div>
 </template>
 
@@ -748,9 +765,12 @@ import {
 } from 'frappe-ui'
 import defaultAvatar from '@/assets/people/amar-karthick-p.png'
 import SpaceCanvas from '@/canvas/SpaceCanvas.vue'
+import Minimap from '@/canvas/Minimap.vue'
 import type { SceneDocument, ThemeMode, ToolId } from '@/canvas/types'
 import CommandPalette from '@/components/CommandPalette.vue'
 import FormatPanel from '@/components/FormatPanel.vue'
+import LayersPanel from '@/components/LayersPanel.vue'
+import NotePopover from '@/components/NotePopover.vue'
 import PublishDialog from '@/components/PublishDialog.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
@@ -817,12 +837,15 @@ const canvasToolTabs = [
 	{ label: 'Pen', value: 'pen', icon: 'lucide-pen-tool' },
 ]
 
-watch(activeCanvasTool, (tool) => {
-	if (tool === 'pen') {
-		toast.info('Freehand pen arrives in Phase 3.')
-		activeCanvasTool.value = 'select'
-	}
-})
+const isMinimapOpen = ref(false)
+const isLayersOpen = ref(false)
+const isNoteOpen = ref(false)
+const noteTargetId = ref<string | null>(null)
+
+function openNoteForItem(itemId: string) {
+	noteTargetId.value = itemId
+	isNoteOpen.value = true
+}
 
 const isFormatPanelOpen = ref(true)
 const requestedFormatTab = ref<'style' | 'text' | 'arrange' | undefined>(undefined)

@@ -16,6 +16,8 @@ import {
 	resolveConnectorPoints,
 	unionRects,
 } from '@/canvas/geometry'
+import { computeAutoLayout, type LayoutDirection } from '@/canvas/layout'
+import { normalizeFreehandPoints } from '@/canvas/ink'
 import {
 	isBoxItem,
 	isConnectorItem,
@@ -28,13 +30,18 @@ import {
 	type ConnectorLabel,
 	type EditingKind,
 	type FrameCanvasItem,
+	type FreehandCanvasItem,
 	type GridSettings,
 	type GroupCanvasItem,
+	type ImageCanvasItem,
+	type ItemNote,
+	type LatexCanvasItem,
 	type Point,
 	type Rect,
 	type SceneDocument,
 	type SceneMeta,
 	type ShapeCanvasItem,
+	type StickyCanvasItem,
 	type TextCanvasItem,
 	type ThemeMode,
 } from '@/canvas/types'
@@ -1319,7 +1326,15 @@ export const useCanvasStore = defineStore('canvas', () => {
 
 	function copyStyle() {
 		const item = selectedItem.value
-		if (!item || item.kind === 'group') return
+		if (
+			!item ||
+			(item.kind !== 'shape' &&
+				item.kind !== 'frame' &&
+				item.kind !== 'text' &&
+				item.kind !== 'connector')
+		) {
+			return
+		}
 		styleClipboard.value = {
 			kind: item.kind,
 			properties: JSON.parse(JSON.stringify(item.properties)),
@@ -1337,7 +1352,14 @@ export const useCanvasStore = defineStore('canvas', () => {
 		recordMutation(matching, false, () => {
 			for (const id of matching) {
 				const target = items[id]
-				if (target.kind === 'group') continue
+				if (
+					target.kind !== 'shape' &&
+					target.kind !== 'frame' &&
+					target.kind !== 'text' &&
+					target.kind !== 'connector'
+				) {
+					continue
+				}
 				Object.assign(target.properties, JSON.parse(JSON.stringify(src.properties)))
 				target.opacity = src.opacity ?? 1
 			}
@@ -1699,6 +1721,275 @@ export const useCanvasStore = defineStore('canvas', () => {
 		return topLevelIds
 	}
 
+	// ------------------------------------------------------------------
+	// Phase 3: Sticky Notes, LaTeX, Freehand Ink, Images, Notes, Layers, Auto-Layout
+	// ------------------------------------------------------------------
+
+	function addStickyNote(color = '#fef08a', pos?: Point): StickyCanvasItem {
+		const width = 190
+		const height = 160
+		const spawn = pos
+			? { x: Math.round(pos.x), y: Math.round(pos.y) }
+			: getSpawnCenter(width, height)
+		const item: StickyCanvasItem = {
+			id: createId('sticky'),
+			kind: 'sticky',
+			name: 'Sticky Note',
+			content: '',
+			color,
+			textColor: '#1f2937',
+			fontSize: 14,
+			x: spawn.x,
+			y: spawn.y,
+			width,
+			height,
+			rotation: 0,
+		}
+		const beforeOrder = [...order.value]
+		items[item.id] = item
+		order.value.push(item.id)
+		history.recordPatch({
+			beforeItems: { [item.id]: null },
+			afterItems: { [item.id]: cloneItem(item) },
+			beforeOrder,
+			afterOrder: [...order.value],
+		})
+		selectItem(item.id)
+		bumpHistory()
+		return item
+	}
+
+	function setStickyContent(id: string, content: string) {
+		const item = items[id]
+		if (!item || item.kind !== 'sticky') return
+		item.content = content
+		bumpHistory()
+	}
+
+	function setStickyColor(id: string, color: string) {
+		const item = items[id]
+		if (!item || item.kind !== 'sticky') return
+		const before = cloneItem(item)
+		item.color = color
+		history.recordPatch({
+			beforeItems: { [id]: before },
+			afterItems: { [id]: cloneItem(item) },
+		})
+		bumpHistory()
+	}
+
+	function addLatex(expression = 'E = mc^2', pos?: Point): LatexCanvasItem {
+		const width = 220
+		const height = 76
+		const spawn = pos
+			? { x: Math.round(pos.x), y: Math.round(pos.y) }
+			: getSpawnCenter(width, height)
+		const item: LatexCanvasItem = {
+			id: createId('latex'),
+			kind: 'latex',
+			name: 'LaTeX Equation',
+			expression,
+			color: meta.theme === 'dark' ? '#f5f5f5' : '#171717',
+			fontSize: 22,
+			x: spawn.x,
+			y: spawn.y,
+			width,
+			height,
+			rotation: 0,
+		}
+		const beforeOrder = [...order.value]
+		items[item.id] = item
+		order.value.push(item.id)
+		history.recordPatch({
+			beforeItems: { [item.id]: null },
+			afterItems: { [item.id]: cloneItem(item) },
+			beforeOrder,
+			afterOrder: [...order.value],
+		})
+		selectItem(item.id)
+		bumpHistory()
+		return item
+	}
+
+	function setLatexExpression(id: string, expression: string) {
+		const item = items[id]
+		if (!item || item.kind !== 'latex') return
+		item.expression = expression
+		bumpHistory()
+	}
+
+	function addFreehandStroke(
+		worldPoints: Array<[number, number, number]>,
+		opts: { stroke?: string; size?: number; isHighlighter?: boolean } = {},
+	): FreehandCanvasItem | null {
+		if (worldPoints.length < 2) return null
+		const norm = normalizeFreehandPoints(worldPoints, opts.isHighlighter ? 14 : 8)
+		const item: FreehandCanvasItem = {
+			id: createId('ink'),
+			kind: 'freehand',
+			name: opts.isHighlighter ? 'Highlighter Stroke' : 'Ink Stroke',
+			x: Math.round(norm.x),
+			y: Math.round(norm.y),
+			width: Math.round(norm.width),
+			height: Math.round(norm.height),
+			rotation: 0,
+			points: norm.points,
+			stroke: opts.stroke ?? (opts.isHighlighter ? '#facc15' : meta.theme === 'dark' ? '#f5f5f5' : '#171717'),
+			size: opts.size ?? 4,
+			isHighlighter: Boolean(opts.isHighlighter),
+			opacity: opts.isHighlighter ? 0.45 : 1,
+		}
+		const beforeOrder = [...order.value]
+		items[item.id] = item
+		order.value.push(item.id)
+		history.recordPatch({
+			beforeItems: { [item.id]: null },
+			afterItems: { [item.id]: cloneItem(item) },
+			beforeOrder,
+			afterOrder: [...order.value],
+		})
+		bumpHistory()
+		return item
+	}
+
+	function addImageItem(
+		src: string,
+		alt = 'Image',
+		width = 280,
+		height = 200,
+		pos?: Point,
+	): ImageCanvasItem {
+		const spawn = pos
+			? { x: Math.round(pos.x), y: Math.round(pos.y) }
+			: getSpawnCenter(width, height)
+		const item: ImageCanvasItem = {
+			id: createId('img'),
+			kind: 'image',
+			name: alt || 'Image',
+			src,
+			alt,
+			x: spawn.x,
+			y: spawn.y,
+			width,
+			height,
+			rotation: 0,
+		}
+		const beforeOrder = [...order.value]
+		items[item.id] = item
+		order.value.push(item.id)
+		history.recordPatch({
+			beforeItems: { [item.id]: null },
+			afterItems: { [item.id]: cloneItem(item) },
+			beforeOrder,
+			afterOrder: [...order.value],
+		})
+		selectItem(item.id)
+		bumpHistory()
+		return item
+	}
+
+	function setItemNote(id: string, note: ItemNote | null) {
+		const item = items[id]
+		if (!item || !isBoxItem(item)) return
+		const before = cloneItem(item)
+		const hasContent = Boolean(
+			note && (note.markdown?.trim() || note.code?.trim() || note.subSpaceId),
+		)
+		item.note = hasContent ? { ...note } : null
+		history.recordPatch({
+			beforeItems: { [id]: before },
+			afterItems: { [id]: cloneItem(item) },
+		})
+		bumpHistory()
+	}
+
+	function toggleItemLock(id: string) {
+		const item = items[id]
+		if (!item) return
+		const before = cloneItem(item)
+		item.locked = !item.locked
+		history.recordPatch({
+			beforeItems: { [id]: before },
+			afterItems: { [id]: cloneItem(item) },
+		})
+		bumpHistory()
+	}
+
+	function toggleItemHidden(id: string) {
+		const item = items[id]
+		if (!item) return
+		const before = cloneItem(item)
+		item.hidden = !item.hidden
+		if (item.hidden) {
+			selectedIds.value = selectedIds.value.filter((sid) => sid !== id)
+		}
+		history.recordPatch({
+			beforeItems: { [id]: before },
+			afterItems: { [id]: cloneItem(item) },
+		})
+		bumpHistory()
+	}
+
+	function renameItem(id: string, name: string) {
+		const item = items[id]
+		if (!item) return
+		const clean = name.trim()
+		if (!clean) return
+		const before = cloneItem(item)
+		item.name = clean
+		if (item.kind === 'frame') item.label = clean
+		history.recordPatch({
+			beforeItems: { [id]: before },
+			afterItems: { [id]: cloneItem(item) },
+		})
+		bumpHistory()
+	}
+
+	function moveItemOrder(id: string, delta: -1 | 1) {
+		const idx = order.value.indexOf(id)
+		if (idx === -1) return
+		const nextIdx = idx + delta
+		if (nextIdx < 0 || nextIdx >= order.value.length) return
+		const beforeOrder = [...order.value]
+		const copy = [...order.value]
+		const [moved] = copy.splice(idx, 1)
+		copy.splice(nextIdx, 0, moved)
+		order.value = copy
+		history.recordPatch({
+			beforeItems: {},
+			afterItems: {},
+			beforeOrder,
+			afterOrder: [...order.value],
+		})
+		bumpHistory()
+	}
+
+	function applyAutoLayout(direction: LayoutDirection = 'TB'): number {
+		const targetIds = selectedIds.value.length > 1 ? selectedIds.value : undefined
+		const { positions } = computeAutoLayout(items, order.value, {
+			direction,
+			selectedIds: targetIds,
+		})
+		const ids = Object.keys(positions)
+		if (ids.length === 0) return 0
+
+		const beforeItems: Record<string, CanvasItem | null> = {}
+		const afterItems: Record<string, CanvasItem | null> = {}
+		for (const id of ids) {
+			const item = items[id]
+			if (!item || !isBoxItem(item) || item.locked) continue
+			beforeItems[id] = cloneItem(item)
+			item.x = positions[id].x
+			item.y = positions[id].y
+			afterItems[id] = cloneItem(item)
+		}
+		if (Object.keys(beforeItems).length > 0) {
+			history.recordPatch({ beforeItems, afterItems })
+			bumpHistory()
+		}
+		return Object.keys(beforeItems).length
+	}
+
 	return {
 		items,
 		order,
@@ -1734,6 +2025,19 @@ export const useCanvasStore = defineStore('canvas', () => {
 		addFrame,
 		addText,
 		addConnector,
+		addStickyNote,
+		setStickyContent,
+		setStickyColor,
+		addLatex,
+		setLatexExpression,
+		addFreehandStroke,
+		addImageItem,
+		setItemNote,
+		toggleItemLock,
+		toggleItemHidden,
+		renameItem,
+		moveItemOrder,
+		applyAutoLayout,
 		createBoundConnector,
 		quickAddConnectedShape,
 		connectTwoItems,

@@ -142,7 +142,150 @@
 						{{ item.content || 'Type something...' }}
 					</div>
 				</div>
+
+				<!-- Sticky Note -->
+				<div
+					v-else-if="item.kind === 'sticky'"
+					class="absolute rounded-3 shadow-md p-3 flex flex-col border border-black/10"
+					:style="{
+						...boxContainerStyle(item),
+						backgroundColor: item.color,
+						color: item.textColor,
+					}"
+					@pointerdown.stop="onItemPointerDown($event, item)"
+					@dblclick.stop="startEditSticky(item)"
+				>
+					<textarea
+						v-if="store.editingId === item.id && store.editingKind === 'sticky'"
+						:ref="bindEditInput"
+						:value="item.content"
+						placeholder="Write a note..."
+						class="w-full h-full bg-transparent resize-none outline-none select-text leading-relaxed"
+						:style="{ fontSize: `${item.fontSize}px`, color: item.textColor }"
+						@pointerdown.stop
+						@input="store.setStickyContent(item.id, ($event.target as HTMLTextAreaElement).value)"
+						@blur="finishEditing"
+						@keydown.escape.stop="finishEditing"
+					/>
+					<div
+						v-else
+						class="w-full h-full whitespace-pre-wrap break-words leading-relaxed overflow-hidden"
+						:style="{ fontSize: `${item.fontSize}px`, color: item.textColor }"
+					>
+						{{ item.content || 'Double-click to edit note…' }}
+					</div>
+					<!-- Quick note color dots when selected -->
+					<div
+						v-if="isSelected(item.id) && store.selectedIds.length === 1"
+						class="absolute -bottom-7 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-surface-base/95 border border-outline-gray-1 px-1.5 py-1 shadow-sm"
+						@pointerdown.stop
+					>
+						<button
+							v-for="swatch in STICKY_COLORS"
+							:key="swatch"
+							type="button"
+							class="size-3.5 rounded-full border border-black/15 hover:scale-110 transition-transform"
+							:style="{ backgroundColor: swatch }"
+							@click="store.setStickyColor(item.id, swatch)"
+						/>
+					</div>
+				</div>
+
+				<!-- LaTeX Equation -->
+				<div
+					v-else-if="item.kind === 'latex'"
+					class="absolute flex items-center justify-center rounded-3 p-2"
+					:style="boxContainerStyle(item)"
+					@pointerdown.stop="onItemPointerDown($event, item)"
+					@dblclick.stop="startEditLatex(item)"
+				>
+					<textarea
+						v-if="store.editingId === item.id && store.editingKind === 'latex'"
+						:ref="bindEditInput"
+						:value="item.expression"
+						placeholder="E = mc^2"
+						class="w-full h-full bg-surface-base border border-primary rounded-2 p-2 text-xs font-mono text-ink-gray-9 outline-none resize-none select-text"
+						@pointerdown.stop
+						@input="store.setLatexExpression(item.id, ($event.target as HTMLTextAreaElement).value)"
+						@blur="finishEditing"
+						@keydown.escape.stop="finishEditing"
+					/>
+					<!-- eslint-disable-next-line vue/no-v-html -->
+					<div
+						v-else
+						class="w-full h-full flex items-center justify-center overflow-hidden pointer-events-none"
+						:style="{ color: item.color, fontSize: `${item.fontSize}px` }"
+						v-html="renderLatexHtml(item.expression)"
+					/>
+				</div>
+
+				<!-- Freehand Ink Stroke -->
+				<div
+					v-else-if="item.kind === 'freehand'"
+					class="absolute"
+					:style="{
+						...boxContainerStyle(item),
+						pointerEvents: tool === 'pen' ? 'none' : 'auto',
+					}"
+					@pointerdown.stop="onItemPointerDown($event, item)"
+				>
+					<svg
+						:viewBox="`0 0 ${item.width} ${item.height}`"
+						width="100%"
+						height="100%"
+						class="overflow-visible"
+					>
+						<path
+							:d="getInkPath(item)"
+							:fill="item.stroke"
+						/>
+					</svg>
+				</div>
+
+				<!-- Image Item -->
+				<div
+					v-else-if="item.kind === 'image'"
+					class="absolute rounded-3 overflow-hidden border border-outline-gray-1 bg-surface-base"
+					:style="boxContainerStyle(item)"
+					@pointerdown.stop="onItemPointerDown($event, item)"
+				>
+					<img
+						:src="item.src"
+						:alt="item.alt || 'Image'"
+						class="w-full h-full object-contain pointer-events-none select-none"
+						draggable="false"
+					/>
+				</div>
+
+				<!-- Clickable Note Badge (Vexlio-style popup notes!) -->
+				<button
+					v-if="item.kind !== 'group' && item.kind !== 'freehand' && item.note && (item.note.markdown?.trim() || item.note.code?.trim() || item.note.subSpaceId)"
+					type="button"
+					title="Open attached note"
+					class="absolute z-10 size-6 rounded-full bg-amber-400 hover:bg-amber-500 text-amber-950 shadow flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
+					:style="{
+						transform: `translate3d(${item.x + item.width - 10}px, ${item.y - 10}px, 0)`,
+					}"
+					@pointerdown.stop
+					@click.stop="emit('open-note', item.id)"
+				>
+					<span class="lucide-sticky-note size-3.5" />
+				</button>
 			</template>
+
+			<!-- Live Freehand Ink Preview Stroke -->
+			<svg
+				v-if="liveInkPath"
+				class="absolute top-0 left-0 overflow-visible pointer-events-none z-30"
+				width="1"
+				height="1"
+			>
+				<path
+					:d="liveInkPath"
+					:fill="penMode === 'highlighter' ? penColor : penColor"
+					:opacity="penMode === 'highlighter' ? 0.45 : 1"
+				/>
+			</svg>
 
 			<!-- Layer 2: Unified SVG Connector Layer (stroke-only hit testing!) -->
 			<svg
@@ -473,6 +616,50 @@
 		<!-- Screen-Space Smart Alignment & Spacing Guides -->
 		<GuidesOverlay :guides="activeGuides" :camera="store.camera" />
 
+		<!-- Floating Pen / Highlighter Sub-Toolbar -->
+		<div
+			v-if="tool === 'pen'"
+			class="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full border border-outline-gray-1 bg-surface-base/95 backdrop-blur px-3 py-1.5 shadow-lg"
+			@pointerdown.stop
+		>
+			<button
+				type="button"
+				class="px-2.5 py-1 rounded-full text-xs font-medium transition-colors"
+				:class="penMode === 'pen' ? 'bg-ink-gray-9 text-surface-base' : 'text-ink-gray-6 hover:bg-surface-gray-2'"
+				@click="penMode = 'pen'"
+			>
+				Pen
+			</button>
+			<button
+				type="button"
+				class="px-2.5 py-1 rounded-full text-xs font-medium transition-colors"
+				:class="penMode === 'highlighter' ? 'bg-amber-400 text-amber-950' : 'text-ink-gray-6 hover:bg-surface-gray-2'"
+				@click="penMode = 'highlighter'; penColor = '#facc15'"
+			>
+				Highlighter
+			</button>
+			<div class="w-px h-4 bg-outline-gray-2" />
+			<button
+				v-for="c in PEN_COLORS"
+				:key="c"
+				type="button"
+				class="size-4 rounded-full border transition-transform hover:scale-110"
+				:class="penColor === c ? 'ring-2 ring-primary ring-offset-1 border-white' : 'border-black/15'"
+				:style="{ backgroundColor: c }"
+				@click="penColor = c"
+			/>
+			<div class="w-px h-4 bg-outline-gray-2" />
+			<input
+				v-model.number="penSize"
+				type="range"
+				min="2"
+				max="12"
+				step="1"
+				class="w-16 accent-primary"
+				title="Stroke width"
+			/>
+		</div>
+
 		<!-- Screen-Space Marquee Selection Box -->
 		<div
 			v-if="marqueeRect"
@@ -519,6 +706,8 @@ import {
 	type Segment,
 } from '@/canvas/router'
 import { computeMoveSnap, snapToGrid, type GuideLine } from '@/canvas/snapping'
+import katex from 'katex'
+import { pointsToSvgPath } from '@/canvas/ink'
 import {
 	isBoxItem,
 	isConnectorItem,
@@ -527,9 +716,12 @@ import {
 	type BoxCanvasItem,
 	type ConnectorCanvasItem,
 	type FrameCanvasItem,
+	type FreehandCanvasItem,
+	type LatexCanvasItem,
 	type Point,
 	type Rect,
 	type ShapeCanvasItem,
+	type StickyCanvasItem,
 	type TextCanvasItem,
 	type ToolId,
 } from '@/canvas/types'
@@ -553,7 +745,55 @@ const emit = defineEmits<{
 	'open-command-palette': []
 	'open-shortcuts': []
 	'exit-zen': []
+	'open-note': [itemId: string]
 }>()
+
+const STICKY_COLORS = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fbcfe8', '#fed7aa', '#e9d5ff']
+const PEN_COLORS = ['#171717', '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#facc15']
+const penMode = ref<'pen' | 'highlighter'>('pen')
+const penColor = ref('#171717')
+const penSize = ref(4)
+const liveInkPoints = ref<Array<[number, number, number]>>([])
+let isDrawingInk = false
+
+const liveInkPath = computed(() =>
+	liveInkPoints.value.length > 1
+		? pointsToSvgPath(liveInkPoints.value, {
+				size: penSize.value,
+				isHighlighter: penMode.value === 'highlighter',
+			})
+		: '',
+)
+
+function getInkPath(item: FreehandCanvasItem): string {
+	return pointsToSvgPath(item.points, {
+		size: item.size,
+		isHighlighter: item.isHighlighter,
+	})
+}
+
+function renderLatexHtml(expression: string): string {
+	try {
+		return katex.renderToString(expression || 'x', {
+			throwOnError: false,
+			displayMode: true,
+		})
+	} catch {
+		return expression
+	}
+}
+
+function startEditSticky(item: StickyCanvasItem) {
+	if (item.locked) return
+	store.selectItem(item.id)
+	store.startEditing(item.id, 'sticky')
+}
+
+function startEditLatex(item: LatexCanvasItem) {
+	if (item.locked) return
+	store.selectItem(item.id)
+	store.startEditing(item.id, 'latex')
+}
 
 const store = useCanvasStore()
 const settingsStore = useSettingsStore()
@@ -608,7 +848,7 @@ const quickAddHandles: { side: AnchorSide; className: string }[] = [
 
 const canvasCursorClass = computed(() => {
 	if (isSpacePressed.value || props.tool === 'hand') return 'cursor-grab active:cursor-grabbing'
-	if (props.tool === 'connector') return 'cursor-crosshair'
+	if (props.tool === 'connector' || props.tool === 'pen') return 'cursor-crosshair'
 	if (props.tool === 'text') return 'cursor-text'
 	return 'cursor-default'
 })
@@ -910,6 +1150,13 @@ function onCanvasPointerDown(event: PointerEvent) {
 	const rect = getContainerRect()
 	const world = screenToWorld({ x: event.clientX, y: event.clientY }, store.camera, rect)
 
+	if (props.tool === 'pen') {
+		isDrawingInk = true
+		liveInkPoints.value = [[world.x, world.y, event.pressure || 0.5]]
+		capturePointer(event)
+		return
+	}
+
 	if (props.tool === 'text') {
 		const preset = textPresets.find((t) => t.type === 'text-body') ?? textPresets[0]
 		if (preset) store.addText(preset, undefined, world)
@@ -1167,6 +1414,14 @@ function onQuickAddPointerDown(event: PointerEvent, item: ShapeCanvasItem, side:
 function onPointerMove(event: PointerEvent) {
 	const rect = getContainerRect()
 	const world = screenToWorld({ x: event.clientX, y: event.clientY }, store.camera, rect)
+
+	if (isDrawingInk) {
+		liveInkPoints.value = [
+			...liveInkPoints.value,
+			[world.x, world.y, event.pressure || 0.5],
+		]
+		return
+	}
 
 	// Show snap anchor preview while hovering in Connector tool
 	if (!drag && props.tool === 'connector') {
@@ -1446,6 +1701,22 @@ function onPointerMove(event: PointerEvent) {
 }
 
 function onPointerUp(event: PointerEvent) {
+	if (isDrawingInk) {
+		isDrawingInk = false
+		if (canvasRef.value?.hasPointerCapture?.(event.pointerId)) {
+			canvasRef.value.releasePointerCapture(event.pointerId)
+		}
+		if (liveInkPoints.value.length > 1) {
+			store.addFreehandStroke(liveInkPoints.value, {
+				stroke: penColor.value,
+				size: penSize.value,
+				isHighlighter: penMode.value === 'highlighter',
+			})
+		}
+		liveInkPoints.value = []
+		return
+	}
+
 	if (!drag) return
 	if (canvasRef.value?.hasPointerCapture?.(event.pointerId)) {
 		canvasRef.value.releasePointerCapture(event.pointerId)

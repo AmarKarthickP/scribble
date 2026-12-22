@@ -15,7 +15,15 @@ export type ThemeMode = 'light' | 'dark'
 
 export type ToolId = 'select' | 'hand' | 'connector' | 'text' | 'pen'
 
-export type EditingKind = 'text' | 'shape' | 'frame' | 'connector-label'
+export type EditingKind = 'text' | 'shape' | 'frame' | 'connector-label' | 'sticky' | 'latex'
+
+export interface ItemNote {
+	markdown?: string
+	code?: string
+	codeLanguage?: string
+	subSpaceId?: string | null
+	subSpaceTitle?: string | null
+}
 
 export interface AnchorBinding {
 	itemId: string
@@ -55,6 +63,7 @@ export interface BaseBoxItem {
 	hidden?: boolean
 	opacity?: number
 	name?: string
+	note?: ItemNote | null
 }
 
 export interface ShapeCanvasItem extends BaseBoxItem {
@@ -83,6 +92,37 @@ export interface GroupCanvasItem extends BaseBoxItem {
 	kind: 'group'
 }
 
+export interface StickyCanvasItem extends BaseBoxItem {
+	kind: 'sticky'
+	content: string
+	color: string
+	textColor: string
+	fontSize: number
+}
+
+export interface LatexCanvasItem extends BaseBoxItem {
+	kind: 'latex'
+	expression: string
+	color: string
+	fontSize: number
+	backgroundColor?: string
+}
+
+export interface FreehandCanvasItem extends BaseBoxItem {
+	kind: 'freehand'
+	/** Points relative to item (x, y): [dx, dy, pressure] */
+	points: Array<[number, number, number]>
+	stroke: string
+	size: number
+	isHighlighter?: boolean
+}
+
+export interface ImageCanvasItem extends BaseBoxItem {
+	kind: 'image'
+	src: string
+	alt?: string
+}
+
 export interface ConnectorCanvasItem {
 	id: string
 	kind: 'connector'
@@ -98,6 +138,7 @@ export interface ConnectorCanvasItem {
 	hidden?: boolean
 	opacity?: number
 	name?: string
+	note?: ItemNote | null
 }
 
 export type BoxCanvasItem =
@@ -105,6 +146,10 @@ export type BoxCanvasItem =
 	| FrameCanvasItem
 	| TextCanvasItem
 	| GroupCanvasItem
+	| StickyCanvasItem
+	| LatexCanvasItem
+	| FreehandCanvasItem
+	| ImageCanvasItem
 
 export type CanvasItem = BoxCanvasItem | ConnectorCanvasItem
 

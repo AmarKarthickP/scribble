@@ -1,4 +1,5 @@
 import './index.css'
+import 'katex/dist/katex.min.css'
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
