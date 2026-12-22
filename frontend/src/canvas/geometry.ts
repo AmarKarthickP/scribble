@@ -371,7 +371,11 @@ export function inferBestFacingSides(
 /**
  * Returns safe padding inset for text labels inside non-rectangular flowchart shapes.
  */
-export function getShapeTextInset(shapeType: string): {
+export function getShapeTextInset(
+	shapeType: string,
+	width?: number,
+	height?: number,
+): {
 	px: number
 	py: number
 } {
@@ -391,7 +395,10 @@ export function getShapeTextInset(shapeType: string): {
 		return { px: 18, py: 8 }
 	}
 	if (shapeType === 'flowchart-predefined-process') {
-		return { px: 22, py: 8 }
+		return {
+			px: width ? Math.max(24, Math.ceil(width * 0.24)) : 24,
+			py: height ? Math.max(12, Math.round(height * 0.14)) : 12,
+		}
 	}
 	return { px: 10, py: 6 }
 }

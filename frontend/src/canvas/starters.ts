@@ -1,6 +1,14 @@
+import { buildTemplateScene } from '@/templates/registry'
 import type { SceneDocument } from './types'
 
 export type StarterId = 'blank' | 'flowchart' | 'approval'
+
+export function buildTemplateOrStarterScene(id: string, title: string): SceneDocument {
+	if (id === 'blank' || id === 'flowchart' || id === 'approval') {
+		return buildStarterScene(id, title)
+	}
+	return buildTemplateScene(id, title) ?? buildStarterScene('blank', title)
+}
 
 function baseMeta(title: string): SceneDocument['meta'] {
 	return {

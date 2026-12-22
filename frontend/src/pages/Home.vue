@@ -1,15 +1,33 @@
 <template>
 	<div class="min-h-screen bg-surface-base flex flex-col">
 		<!-- Minimal Header -->
-		<header class="w-full px-6 py-4 flex items-center justify-between">
-			<div class="flex items-center gap-4">
+		<header class="w-full px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+			<div class="flex items-center gap-3 min-w-0">
 				<img
 					:src="logoUrl"
 					alt="Scribble"
-					class="h-10"
+					class="h-8 sm:h-10 shrink-0"
 				/>
 			</div>
-			<div class="flex items-center gap-3">
+			<div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+				<Button
+					variant="outline"
+					theme="gray"
+					size="sm"
+					label="Templates"
+					icon-left="lucide-layout-template"
+					class="hidden sm:inline-flex"
+					@click="isTemplatesOpen = true"
+				/>
+				<Button
+					variant="outline"
+					theme="gray"
+					size="sm"
+					icon="lucide-layout-template"
+					aria-label="Templates"
+					class="sm:hidden"
+					@click="isTemplatesOpen = true"
+				/>
 				<Button
 					v-if="spacesStore.spaces.length > 0"
 					variant="solid"
@@ -19,12 +37,29 @@
 					icon-left="lucide-plus"
 					@click="openCreateDialog('blank')"
 				/>
-				<Avatar
-					:image="currentUserAvatar"
-					:label="currentUser.full_name"
-					size="lg"
-					theme="blue"
+				<Button
+					variant="outline"
+					theme="gray"
+					size="sm"
+					icon="lucide-settings"
+					tooltip="Settings (Ctrl+Shift+,)"
+					aria-label="Settings"
+					@click="openSettings('preferences')"
 				/>
+				<Dropdown :options="userMenuOptions" align="end">
+					<button
+						type="button"
+						class="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+						aria-label="Account menu"
+					>
+						<Avatar
+							:image="currentUserAvatar"
+							:label="currentUser.full_name"
+							size="lg"
+							theme="blue"
+						/>
+					</button>
+				</Dropdown>
 			</div>
 		</header>
 
@@ -51,7 +86,7 @@
 					</p>
 				</div>
 
-				<div class="flex items-center justify-center gap-3">
+				<div class="flex flex-wrap items-center justify-center gap-3">
 					<Button
 						variant="solid"
 						theme="gray"
@@ -60,6 +95,14 @@
 						icon-left="lucide-plus"
 						:loading="isCreating"
 						@click="openCreateDialog('blank')"
+					/>
+					<Button
+						variant="outline"
+						theme="gray"
+						size="md"
+						label="Browse 10 Flowchart Templates"
+						icon-left="lucide-layout-template"
+						@click="isTemplatesOpen = true"
 					/>
 				</div>
 
@@ -202,6 +245,16 @@
 					variant="outline"
 					@keydown.enter="confirmCreateSpace"
 				/>
+				<div class="pt-1 flex items-center justify-between text-xs text-ink-gray-6">
+					<span>Want a ready-made colorful flowchart?</span>
+					<button
+						type="button"
+						class="text-ink-gray-8 font-medium underline underline-offset-2 hover:text-primary cursor-pointer"
+						@click="openTemplatesFromCreateDialog"
+					>
+						New from Template
+					</button>
+				</div>
 			</div>
 		</Dialog>
 
@@ -229,6 +282,12 @@
 				/>
 			</div>
 		</Dialog>
+
+		<!-- Flowchart Templates Gallery -->
+		<TemplatesDialog
+			v-model:open="isTemplatesOpen"
+			mode="create"
+		/>
 	</div>
 </template>
 
@@ -244,18 +303,28 @@ import {
 	LoadingIndicator,
 	TextInput,
 	toast,
+	useColorScheme,
 } from 'frappe-ui'
 import defaultAvatar from '@/assets/people/amar-karthick-p.png'
 import { getGridBackgroundStyle } from '@/canvas/camera'
 import { buildStarterScene, type StarterId } from '@/canvas/starters'
+import type { SceneDocument } from '@/canvas/types'
+import TemplatesDialog from '@/components/TemplatesDialog.vue'
+import { openSettings } from '@/composables/useSettingsDialog'
 import { useSpaceTransition } from '@/composables/useSpaceTransition'
+import { sessionStore } from '@/stores/session'
+import { useSettingsStore } from '@/stores/settings'
 import { useSpacesStore, type SpaceSummary } from '@/stores/spaces'
 import { usersStore } from '@/stores/users'
+import { adaptTemplateItemsForTheme } from '@/templates/helpers'
 
 const router = useRouter()
+const session = sessionStore()
+const settingsStore = useSettingsStore()
 const spacesStore = useSpacesStore()
 const users = usersStore()
 const spaceTransition = useSpaceTransition()
+const { resolvedColorScheme } = useColorScheme()
 const spaceCardRefs = new Map<string, HTMLElement>()
 
 function setSpaceCardRef(name: string, el: unknown) {
@@ -272,17 +341,40 @@ const currentUserAvatar = computed(
 	() => currentUser.value.user_image || defaultAvatar,
 )
 
-const starters: Array<{
-	id: StarterId
-	title: string
-	defaultTitle: string
-	description: string
-	icon: string
-}> = [
+const userMenuOptions = computed(() => [
+	{
+		label: 'Settings',
+		icon: 'lucide-settings',
+		onClick: () => openSettings('profile'),
+	},
+	{
+		label: 'Templates',
+		icon: 'lucide-layout-template',
+		onClick: () => {
+			isTemplatesOpen.value = true
+		},
+	},
+	{
+		label: 'Sign Out',
+		icon: 'lucide-log-out',
+		theme: 'red' as const,
+		onClick: () => session.logout.submit(),
+	},
+])
+
+const starters = computed<
+	Array<{
+		id: StarterId
+		title: string
+		defaultTitle: string
+		description: string
+		icon: string
+	}>
+>(() => [
 	{
 		id: 'blank',
 		title: 'Blank Canvas',
-		defaultTitle: 'Untitled',
+		defaultTitle: settingsStore.settings.defaultSpaceTitle || 'Untitled',
 		description: 'Start fresh with an empty infinite canvas.',
 		icon: 'lucide-square',
 	},
@@ -300,7 +392,7 @@ const starters: Array<{
 		description: 'Framed request, review, approve, and revise paths.',
 		icon: 'lucide-check-circle-2',
 	},
-]
+])
 
 const searchQuery = ref('')
 let searchTimer: ReturnType<typeof setTimeout> | null = null
@@ -318,8 +410,9 @@ function clearSearch() {
 	spacesStore.fetchSpaces()
 }
 
-// Create dialog
+// Create dialog & Templates gallery
 const isCreateDialogOpen = ref(false)
+const isTemplatesOpen = ref(false)
 const newSpaceTitle = ref('')
 const selectedStarter = ref<StarterId>('blank')
 const isCreating = ref(false)
@@ -330,15 +423,65 @@ function openCreateDialog(starter: StarterId) {
 	isCreateDialogOpen.value = true
 }
 
+function openTemplatesFromCreateDialog() {
+	isCreateDialogOpen.value = false
+	isTemplatesOpen.value = true
+}
+
+function buildConfiguredBlankScene(title: string): SceneDocument {
+	const s = settingsStore.settings
+	return {
+		schemaVersion: 2,
+		meta: {
+			title,
+			theme: resolvedColorScheme.value,
+			grid: {
+				visible: s.defaultGridVisible,
+				snap: s.defaultSnapToGrid,
+				size: s.defaultGridSize,
+				style: s.defaultGridStyle,
+			},
+			snapToObjects: s.defaultSnapToObjects,
+			renderMode: 'clean',
+		},
+		camera: { panX: 0, panY: 0, zoom: 1 },
+		items: {},
+		order: [],
+	}
+}
+
+function buildConfiguredStarterScene(starter: StarterId, title: string): SceneDocument {
+	if (starter === 'blank') {
+		return buildConfiguredBlankScene(title)
+	}
+	const s = settingsStore.settings
+	const raw = buildStarterScene(starter, title)
+	const theme = resolvedColorScheme.value
+	return {
+		...raw,
+		meta: {
+			...raw.meta,
+			title,
+			theme,
+			grid: {
+				visible: s.defaultGridVisible,
+				snap: s.defaultSnapToGrid,
+				size: s.defaultGridSize,
+				style: s.defaultGridStyle,
+			},
+			snapToObjects: s.defaultSnapToObjects,
+		},
+		items: adaptTemplateItemsForTheme(raw.items, theme),
+	}
+}
+
 async function confirmCreateSpace() {
 	if (isCreating.value || spaceTransition.state.phase !== 'idle') return
 	isCreating.value = true
 	try {
-		const title = newSpaceTitle.value.trim() || 'Untitled'
-		const scene =
-			selectedStarter.value === 'blank'
-				? null
-				: buildStarterScene(selectedStarter.value, title)
+		const fallbackTitle = settingsStore.settings.defaultSpaceTitle || 'Untitled'
+		const title = newSpaceTitle.value.trim() || fallbackTitle
+		const scene = buildConfiguredStarterScene(selectedStarter.value, title)
 		const created = await spacesStore.createSpace(title, scene)
 		isCreateDialogOpen.value = false
 		spaceTransition.startExpandFromCenter(
@@ -366,7 +509,7 @@ async function createFromStarter(
 	const sourceEl = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null
 	isCreating.value = true
 	try {
-		const scene = starter === 'blank' ? null : buildStarterScene(starter, defaultTitle)
+		const scene = buildConfiguredStarterScene(starter, defaultTitle)
 		const created = await spacesStore.createSpace(defaultTitle, scene)
 		if (sourceEl) {
 			spaceTransition.startExpandFromElement(

@@ -393,7 +393,7 @@
 					/>
 
 					<!-- Quick-Add '+' Handles on shapes (Whimsical/Lucidchart speed!) -->
-					<template v-if="singleSelectedBox.kind === 'shape'">
+					<template v-if="singleSelectedBox.kind === 'shape' && settingsStore.settings.showQuickAddHandles">
 						<button
 							v-for="q in quickAddHandles"
 							:key="q.side"
@@ -536,6 +536,7 @@ import {
 import type { ConnectorDash, ConnectorMarker } from '@/connectors/types'
 import { ShapeRenderer, getShapeByType } from '@/shapes/registry'
 import { useCanvasStore } from '@/stores/canvas'
+import { useSettingsStore } from '@/stores/settings'
 import { resolveFontFamily } from '@/text/fonts'
 import { textPresets } from '@/text/registry'
 import type { TextProperties } from '@/text/types'
@@ -555,6 +556,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useCanvasStore()
+const settingsStore = useSettingsStore()
 const canvasRef = ref<HTMLElement | null>(null)
 const { width: viewportW, height: viewportH } = useElementSize(canvasRef)
 
@@ -765,12 +767,12 @@ const liveConnectorPath = computed<string | null>(() => {
 	if (!liveConnector.value) return null
 	const { start, startBinding, end, endBinding } = liveConnector.value
 	return routeConnector({
-		routing: 'elbow',
+		routing: settingsStore.settings.defaultConnectorRouting,
 		start,
 		end,
 		startSide: startBinding?.side ?? null,
 		endSide: endBinding?.side ?? null,
-		cornerRadius: 8,
+		cornerRadius: settingsStore.settings.defaultCornerRadius,
 	}).d
 })
 
@@ -1626,7 +1628,7 @@ function shapeTextVerticalClass(item: ShapeCanvasItem): string {
 }
 
 function shapeTextPaddingStyle(item: ShapeCanvasItem) {
-	const inset = getShapeTextInset(item.shapeType)
+	const inset = getShapeTextInset(item.shapeType, item.width, item.height)
 	return {
 		padding: `${inset.py}px ${inset.px}px`,
 	}
@@ -1662,6 +1664,13 @@ function connectorLabelStyle(item: ConnectorCanvasItem) {
 // ---- Keyboard Shortcuts ----
 
 function onKeyDown(event: KeyboardEvent) {
+	if (
+		typeof document !== 'undefined' &&
+		document.querySelector('[role="dialog"], [aria-modal="true"]')
+	) {
+		return
+	}
+
 	const target = event.target as HTMLElement | null
 	const isTyping =
 		target?.tagName === 'INPUT' ||

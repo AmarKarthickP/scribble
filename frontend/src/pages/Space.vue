@@ -130,7 +130,8 @@
 					size="md"
 					icon="lucide-layout-template"
 					tooltip="Templates"
-					@click="toast.info('Templates arrive in Phase 4.')"
+					aria-label="Templates"
+					@click="isTemplatesOpen = true"
 				/>
 				<Popover
 					v-model:open="openPopover.frames"
@@ -548,8 +549,9 @@
 					theme="gray"
 					size="md"
 					icon="lucide-settings"
-					tooltip="Shortcuts & Commands (Ctrl+K)"
-					@click="isShortcutsOpen = true"
+					tooltip="Settings (Ctrl+Shift+,)"
+					aria-label="Settings"
+					@click="openSettings('canvas')"
 				/>
 				<Avatar
 					:image="currentUserAvatar"
@@ -676,11 +678,18 @@
 			v-model="isCommandPaletteOpen"
 			@toggle-theme="toggleTheme"
 			@open-shortcuts="isShortcutsOpen = true"
+			@open-templates="isTemplatesOpen = true"
 			@select-tool="(t) => (activeCanvasTool = t)"
 		/>
 
 		<!-- Keyboard Shortcuts Dialog (?) -->
 		<ShortcutsDialog v-model="isShortcutsOpen" />
+
+		<!-- Flowchart Templates Gallery -->
+		<TemplatesDialog
+			v-model:open="isTemplatesOpen"
+			mode="canvas"
+		/>
 	</div>
 </template>
 
@@ -704,6 +713,8 @@ import type { SceneDocument, ThemeMode, ToolId } from '@/canvas/types'
 import CommandPalette from '@/components/CommandPalette.vue'
 import FormatPanel from '@/components/FormatPanel.vue'
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
+import TemplatesDialog from '@/components/TemplatesDialog.vue'
+import { openSettings } from '@/composables/useSettingsDialog'
 import { FADE_DURATION_MS, prefersReducedMotion, useSpaceTransition } from '@/composables/useSpaceTransition'
 import {
 	ConnectorRenderer,
@@ -724,6 +735,7 @@ import {
 	type ShapeDefinition,
 } from '@/shapes/registry'
 import { useCanvasStore } from '@/stores/canvas'
+import { useSettingsStore } from '@/stores/settings'
 import { useSpacesStore } from '@/stores/spaces'
 import { usersStore } from '@/stores/users'
 import {
@@ -740,6 +752,7 @@ const props = defineProps<{
 const route = useRoute()
 const router = useRouter()
 const canvas = useCanvasStore()
+const settingsStore = useSettingsStore()
 const spacesStore = useSpacesStore()
 const users = usersStore()
 const spaceTransition = useSpaceTransition()
@@ -773,10 +786,28 @@ const isFormatPanelOpen = ref(true)
 const requestedFormatTab = ref<'style' | 'text' | 'arrange' | undefined>(undefined)
 const isCommandPaletteOpen = ref(false)
 const isShortcutsOpen = ref(false)
+const isTemplatesOpen = ref(false)
 const isFullscreen = ref(false)
 const isZenMode = ref(false)
 const isChromeEntered = ref(prefersReducedMotion())
 const isChromeHidden = computed(() => isZenMode.value || !isChromeEntered.value)
+
+watch(
+	[isFormatPanelOpen, isZenMode],
+	([formatOpen, zen]) => {
+		if (zen) {
+			canvas.setViewportInsets({ top: 36, right: 36, bottom: 36, left: 36 })
+		} else {
+			canvas.setViewportInsets({
+				top: 76,
+				right: formatOpen ? 296 : 48,
+				bottom: 68,
+				left: 84,
+			})
+		}
+	},
+	{ immediate: true },
+)
 
 let entranceRaf1: number | null = null
 let entranceRaf2: number | null = null
@@ -855,9 +886,15 @@ function onZoomSlider(val: number[] | undefined) {
 	}
 }
 
+function applyTransientDocumentTheme(theme: ThemeMode) {
+	if (typeof document !== 'undefined') {
+		document.documentElement.setAttribute('data-theme', theme)
+	}
+}
+
 function setTheme(theme: ThemeMode) {
 	canvas.setTheme(theme)
-	setColorScheme(theme)
+	applyTransientDocumentTheme(theme)
 }
 
 function toggleTheme() {
@@ -1036,6 +1073,17 @@ async function loadCurrentSpace(id: string) {
 				...parsed,
 				meta: { ...parsed.meta, title: doc.title },
 			})
+			if (
+				settingsStore.settings.autoFitTemplates &&
+				parsed.order.length > 0 &&
+				(parsed.camera?.panX ?? 0) === 0 &&
+				(parsed.camera?.panY ?? 0) === 0 &&
+				(parsed.camera?.zoom ?? 1) === 1
+			) {
+				nextTick(() => {
+					canvas.fitToScreen()
+				})
+			}
 		} else {
 			canvas.resetToBlank(doc.title)
 		}
@@ -1043,7 +1091,7 @@ async function loadCurrentSpace(id: string) {
 			(scene) => spacesStore.saveSpace(id, scene, canvas.meta.title),
 			id,
 		)
-		setColorScheme(canvas.meta.theme)
+		applyTransientDocumentTheme(canvas.meta.theme)
 	} catch (err) {
 		console.error(err)
 		toast.error('Could not load space')
@@ -1067,6 +1115,8 @@ onBeforeUnmount(() => {
 	if (entranceRaf2 !== null) cancelAnimationFrame(entranceRaf2)
 	if (entranceTimer) clearTimeout(entranceTimer)
 	spaceTransition.reset()
+	setColorScheme(settingsStore.settings.colorScheme)
+	canvas.setViewportInsets({ top: 76, right: 48, bottom: 68, left: 84 })
 	canvas.setRemoteSaveHandler(null, null)
 	;(Object.keys(openPopover) as PopoverKey[]).forEach(cancelClosePopover)
 	document.removeEventListener('fullscreenchange', onFullscreenChange)

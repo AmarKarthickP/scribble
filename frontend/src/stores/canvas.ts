@@ -5,7 +5,6 @@ import {
 	MIN_ZOOM,
 	ZOOM_PRESETS,
 	clampZoom,
-	fitBoundsToViewport,
 	zoomAtPoint,
 } from '@/canvas/camera'
 import {
@@ -44,7 +43,9 @@ import type { FrameDefinition, FrameProperties } from '@/frames/types'
 import { getShapeByType, type ShapeDefinition, type ShapeProperties } from '@/shapes/registry'
 import { DEFAULT_FONT_ID } from '@/text/fonts'
 import type { TextDefinition, TextProperties } from '@/text/types'
+import { adaptTemplateItemsForTheme } from '@/templates/helpers'
 import { HistoryManager, cloneItem, type ScenePatch } from './history'
+import { useSettingsStore } from './settings'
 
 const DRAFT_STORAGE_KEY = 'scribble:draft:v2'
 
@@ -53,26 +54,14 @@ function createId(prefix: string): string {
 	return `${prefix}-${Date.now().toString(36)}-${(nextId++).toString(36)}`
 }
 
-function defaultMeta(): SceneMeta {
-	return {
-		title: 'Untitled',
-		theme: 'light',
-		grid: {
-			visible: true,
-			snap: false,
-			size: 20,
-			style: 'dots',
-		},
-		snapToObjects: true,
-		renderMode: 'clean',
-	}
-}
-
-function defaultShapeTextProperties(color = '#171717'): TextProperties {
+function defaultShapeTextProperties(
+	color = '#171717',
+	fontFamily = DEFAULT_FONT_ID,
+): TextProperties {
 	return {
 		fontSize: 14,
 		fontWeight: 500,
-		fontFamily: DEFAULT_FONT_ID,
+		fontFamily,
 		color,
 		textAlign: 'center',
 		verticalAlign: 'center',
@@ -86,11 +75,44 @@ interface StyleClipboardPayload {
 	opacity?: number
 }
 
+export interface ViewportInsets {
+	top: number
+	right: number
+	bottom: number
+	left: number
+}
+
+const DEFAULT_VIEWPORT_INSETS: ViewportInsets = {
+	top: 76,
+	right: 48,
+	bottom: 68,
+	left: 84,
+}
+
 export const useCanvasStore = defineStore('canvas', () => {
+	const settingsStore = useSettingsStore()
+
+	function defaultMeta(): SceneMeta {
+		const s = settingsStore.settings
+		return {
+			title: s.defaultSpaceTitle || 'Untitled',
+			theme: 'light',
+			grid: {
+				visible: s.defaultGridVisible,
+				snap: s.defaultSnapToGrid,
+				size: s.defaultGridSize,
+				style: s.defaultGridStyle,
+			},
+			snapToObjects: s.defaultSnapToObjects,
+			renderMode: 'clean',
+		}
+	}
+
 	const items = reactive<Record<string, CanvasItem>>({})
 	const order = ref<string[]>([])
 	const meta = reactive<SceneMeta>(defaultMeta())
 	const camera = reactive<CameraState>({ panX: 0, panY: 0, zoom: 1 })
+	const viewportInsets = ref<ViewportInsets>({ ...DEFAULT_VIEWPORT_INSETS })
 
 	const selectedIds = ref<string[]>([])
 	const editingId = ref<string | null>(null)
@@ -160,6 +182,7 @@ export const useCanvasStore = defineStore('canvas', () => {
 	function markDirty() {
 		isDirty.value = true
 		if (autoSaveTimer) clearTimeout(autoSaveTimer)
+		if (!settingsStore.settings.autoSaveEnabled) return
 		autoSaveTimer = setTimeout(() => {
 			if (remoteSaveHandler) {
 				void saveNow(true)
@@ -188,12 +211,14 @@ export const useCanvasStore = defineStore('canvas', () => {
 		}
 	}
 
-	function resetToBlank(title = 'Untitled') {
+	function resetToBlank(title?: string) {
+		const resolvedTitle =
+			title?.trim() || settingsStore.settings.defaultSpaceTitle || 'Untitled'
 		loadScene({
 			schemaVersion: 2,
 			meta: {
 				...defaultMeta(),
-				title,
+				title: resolvedTitle,
 			},
 			camera: { panX: 0, panY: 0, zoom: 1 },
 			items: {},
@@ -348,6 +373,10 @@ export const useCanvasStore = defineStore('canvas', () => {
 			opacity: 1,
 			properties: {
 				...shape.defaultProperties,
+				strokeWidth: settingsStore.settings.defaultStrokeWidth,
+				...(shape.defaultProperties.cornerRadius !== undefined
+					? { cornerRadius: settingsStore.settings.defaultCornerRadius }
+					: {}),
 				stroke: meta.theme === 'dark' && shape.defaultProperties.stroke === 'currentColor'
 					? '#e5e7eb'
 					: '#1f2937',
@@ -358,7 +387,10 @@ export const useCanvasStore = defineStore('canvas', () => {
 			},
 			text: {
 				content: '',
-				properties: defaultShapeTextProperties(meta.theme === 'dark' ? '#f3f4f6' : '#171717'),
+				properties: defaultShapeTextProperties(
+					meta.theme === 'dark' ? '#f3f4f6' : '#171717',
+					settingsStore.settings.defaultFontFamily,
+				),
 				verticalAlign: 'center',
 			},
 		}
@@ -392,6 +424,10 @@ export const useCanvasStore = defineStore('canvas', () => {
 			clipContent: false,
 			properties: {
 				...frame.defaultProperties,
+				strokeWidth: settingsStore.settings.defaultStrokeWidth,
+				...(frame.defaultProperties.cornerRadius !== undefined
+					? { cornerRadius: settingsStore.settings.defaultCornerRadius }
+					: {}),
 				stroke: meta.theme === 'dark' ? '#52525b' : '#9ca3af',
 				fill: meta.theme === 'dark' ? '#18181b' : '#ffffff',
 			},
@@ -426,6 +462,7 @@ export const useCanvasStore = defineStore('canvas', () => {
 			opacity: 1,
 			properties: {
 				...preset.defaultProperties,
+				fontFamily: settingsStore.settings.defaultFontFamily,
 				color: meta.theme === 'dark' ? '#f3f4f6' : '#171717',
 				...overrides,
 			},
@@ -459,8 +496,9 @@ export const useCanvasStore = defineStore('canvas', () => {
 			opacity: 1,
 			properties: {
 				...connector.defaultProperties,
+				strokeWidth: settingsStore.settings.defaultStrokeWidth,
 				stroke: meta.theme === 'dark' ? '#d4d4d8' : '#374151',
-				cornerRadius: 8,
+				cornerRadius: settingsStore.settings.defaultCornerRadius,
 				jumpOver: false,
 			},
 		}
@@ -473,9 +511,17 @@ export const useCanvasStore = defineStore('canvas', () => {
 	function createBoundConnector(
 		start: { x: number; y: number; binding?: AnchorBinding | null },
 		end: { x: number; y: number; binding?: AnchorBinding | null },
-		connectorType = 'connector-elbow-arrow',
+		connectorType?: string,
 	): ConnectorCanvasItem {
-		const def = getConnectorByType(connectorType) ?? getConnectorByType('connector-straight-arrow')!
+		const routing = settingsStore.settings.defaultConnectorRouting
+		const fallbackType =
+			routing === 'straight'
+				? 'connector-straight-arrow'
+				: routing === 'curved'
+					? 'connector-curved-arrow'
+					: 'connector-elbow-arrow'
+		const resolvedType = connectorType ?? fallbackType
+		const def = getConnectorByType(resolvedType) ?? getConnectorByType('connector-straight-arrow')!
 		return addConnector(def, { start, end })
 	}
 
@@ -536,26 +582,40 @@ export const useCanvasStore = defineStore('canvas', () => {
 					? { ...source.properties }
 					: {
 							...def.defaultProperties,
+							strokeWidth: settingsStore.settings.defaultStrokeWidth,
+							...(def.defaultProperties.cornerRadius !== undefined
+								? { cornerRadius: settingsStore.settings.defaultCornerRadius }
+								: {}),
 							stroke: meta.theme === 'dark' ? '#e5e7eb' : '#1f2937',
 							fill: meta.theme === 'dark' ? '#1f1f23' : '#ffffff',
 						},
 			text: {
 				content: '',
-				properties: defaultShapeTextProperties(meta.theme === 'dark' ? '#f3f4f6' : '#171717'),
+				properties: defaultShapeTextProperties(
+					meta.theme === 'dark' ? '#f3f4f6' : '#171717',
+					settingsStore.settings.defaultFontFamily,
+				),
 				verticalAlign: 'center',
 			},
 		}
 
 		const startPt = getItemAnchorWorld(source, { itemId: source.id, side, offset: 0.5 })
 		const endPt = getItemAnchorWorld(newShape, { itemId: newShape.id, side: targetSide, offset: 0.5 })
-		const connDef = getConnectorByType('connector-elbow-arrow')!
+		const defaultRouting = settingsStore.settings.defaultConnectorRouting
+		const connType =
+			defaultRouting === 'straight'
+				? 'connector-straight-arrow'
+				: defaultRouting === 'curved'
+					? 'connector-curved-arrow'
+					: 'connector-elbow-arrow'
+		const connDef = getConnectorByType(connType)!
 
 		const newConnector: ConnectorCanvasItem = {
 			id: newConnId,
 			kind: 'connector',
 			connectorType: connDef.type,
 			name: connDef.label,
-			routing: 'elbow',
+			routing: defaultRouting,
 			start: { x: startPt.x, y: startPt.y, binding: { itemId: source.id, side, offset: 0.5 } },
 			end: { x: endPt.x, y: endPt.y, binding: { itemId: newShapeId, side: targetSide, offset: 0.5 } },
 			waypoints: [],
@@ -563,8 +623,9 @@ export const useCanvasStore = defineStore('canvas', () => {
 			opacity: 1,
 			properties: {
 				...connDef.defaultProperties,
+				strokeWidth: settingsStore.settings.defaultStrokeWidth,
 				stroke: meta.theme === 'dark' ? '#d4d4d8' : '#374151',
-				cornerRadius: 8,
+				cornerRadius: settingsStore.settings.defaultCornerRadius,
 				jumpOver: false,
 			},
 		}
@@ -1285,18 +1346,20 @@ export const useCanvasStore = defineStore('canvas', () => {
 
 	// ---- History ----
 
-	function undo() {
+	function undo(): boolean {
 		const patch = history.popUndo()
-		if (!patch) return
+		if (!patch) return false
 		history.pushRedo(patch)
 		applyPatch(patch, 'undo')
+		return true
 	}
 
-	function redo() {
+	function redo(): boolean {
 		const patch = history.popRedo()
-		if (!patch) return
+		if (!patch) return false
 		history.pushUndo(patch)
 		applyPatch(patch, 'redo')
+		return true
 	}
 
 	// ---- Camera & Settings ----
@@ -1326,7 +1389,18 @@ export const useCanvasStore = defineStore('canvas', () => {
 		setZoom(1)
 	}
 
-	function fitToScreen(viewportWidth?: number, viewportHeight?: number) {
+	function setViewportInsets(insets: Partial<ViewportInsets>) {
+		viewportInsets.value = {
+			...viewportInsets.value,
+			...insets,
+		}
+	}
+
+	function fitToScreen(
+		viewportWidth?: number,
+		viewportHeight?: number,
+		customInsets?: Partial<ViewportInsets>,
+	) {
 		const vw = viewportWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 1280)
 		const vh = viewportHeight ?? (typeof window !== 'undefined' ? window.innerHeight : 720)
 		const allRects = orderedItems.value
@@ -1339,10 +1413,24 @@ export const useCanvasStore = defineStore('canvas', () => {
 			camera.zoom = 1
 			return
 		}
-		const next = fitBoundsToViewport(bounds, vw, vh, 96)
-		camera.panX = next.panX
-		camera.panY = next.panY
-		camera.zoom = next.zoom
+		const merged = { ...viewportInsets.value, ...customInsets }
+		const isNarrow = vw < 768
+		const padLeft = isNarrow ? Math.min(36, merged.left) : merged.left
+		const padRight = isNarrow ? Math.min(36, merged.right) : merged.right
+		const padTop = isNarrow ? Math.min(64, merged.top) : merged.top
+		const padBottom = isNarrow ? Math.min(64, merged.bottom) : merged.bottom
+		const availW = Math.max(120, vw - padLeft - padRight)
+		const availH = Math.max(120, vh - padTop - padBottom)
+		const zoom = clampZoom(
+			Math.min(1.5, availW / bounds.width, availH / bounds.height),
+		)
+		const cx = bounds.x + bounds.width / 2
+		const cy = bounds.y + bounds.height / 2
+		const centerX = padLeft + availW / 2
+		const centerY = padTop + availH / 2
+		camera.panX = centerX - cx * zoom
+		camera.panY = centerY - cy * zoom
+		camera.zoom = zoom
 	}
 
 	function setGrid(patch: Partial<GridSettings>) {
@@ -1456,6 +1544,161 @@ export const useCanvasStore = defineStore('canvas', () => {
 		bumpHistory()
 	}
 
+	function remapSceneItems(
+		doc: SceneDocument,
+		offsetX = 0,
+		offsetY = 0,
+	): { mappedItems: Record<string, CanvasItem>; mappedOrder: string[]; topLevelIds: string[] } {
+		const sourceOrder = (doc.order ?? []).filter((id) => Boolean(doc.items?.[id]))
+		const idMap = new Map<string, string>()
+		for (const oldId of sourceOrder) {
+			const src = doc.items[oldId]
+			idMap.set(oldId, createId(src.kind))
+		}
+
+		const rawMapped: Record<string, CanvasItem> = {}
+		const mappedOrder: string[] = []
+
+		for (const oldId of sourceOrder) {
+			const clone = cloneItem(doc.items[oldId])
+			const newId = idMap.get(oldId)!
+			clone.id = newId
+			clone.locked = false
+			if (clone.parentId && idMap.has(clone.parentId)) {
+				clone.parentId = idMap.get(clone.parentId)!
+			} else {
+				clone.parentId = null
+			}
+
+			if (isBoxItem(clone)) {
+				clone.x = Math.round(clone.x + offsetX)
+				clone.y = Math.round(clone.y + offsetY)
+			} else {
+				const startMapped = clone.start.binding
+					? idMap.get(clone.start.binding.itemId)
+					: undefined
+				const endMapped = clone.end.binding
+					? idMap.get(clone.end.binding.itemId)
+					: undefined
+				clone.start = {
+					x: Math.round(clone.start.x + offsetX),
+					y: Math.round(clone.start.y + offsetY),
+					binding:
+						startMapped && clone.start.binding
+							? { ...clone.start.binding, itemId: startMapped }
+							: null,
+				}
+				clone.end = {
+					x: Math.round(clone.end.x + offsetX),
+					y: Math.round(clone.end.y + offsetY),
+					binding:
+						endMapped && clone.end.binding
+							? { ...clone.end.binding, itemId: endMapped }
+							: null,
+				}
+				clone.waypoints = (clone.waypoints ?? []).map((wp) => ({
+					x: Math.round(wp.x + offsetX),
+					y: Math.round(wp.y + offsetY),
+				}))
+			}
+
+			rawMapped[newId] = clone
+			mappedOrder.push(newId)
+		}
+
+		const mappedItems = adaptTemplateItemsForTheme(rawMapped, meta.theme)
+		const newSet = new Set(mappedOrder)
+		const topLevelIds = mappedOrder.filter((id) => {
+			const parent = mappedItems[id]?.parentId
+			return !parent || !newSet.has(parent)
+		})
+
+		return { mappedItems, mappedOrder, topLevelIds }
+	}
+
+	function replaceSceneItems(doc: SceneDocument) {
+		stopEditing()
+		cancelTransaction()
+
+		const { mappedItems, mappedOrder } = remapSceneItems(doc, 0, 0)
+		const beforeItems: Record<string, CanvasItem | null> = {}
+		const afterItems: Record<string, CanvasItem | null> = {}
+		const beforeOrder = [...order.value]
+
+		for (const id of beforeOrder) {
+			if (items[id]) {
+				beforeItems[id] = cloneItem(items[id])
+				afterItems[id] = null
+				delete items[id]
+			}
+		}
+
+		for (const newId of mappedOrder) {
+			const item = mappedItems[newId]
+			items[newId] = item
+			beforeItems[newId] = null
+			afterItems[newId] = cloneItem(item)
+		}
+
+		order.value = [...mappedOrder]
+		history.recordPatch({
+			beforeItems,
+			afterItems,
+			beforeOrder,
+			afterOrder: [...order.value],
+		})
+		selectItems([])
+		bumpHistory()
+	}
+
+	function insertSceneItems(doc: SceneDocument): string[] {
+		stopEditing()
+		cancelTransaction()
+
+		const incomingRects = (doc.order ?? [])
+			.map((id) => doc.items?.[id])
+			.filter((i): i is CanvasItem => Boolean(i))
+			.map((i) => getItemBounds(i, doc.items))
+		const incomingBounds = unionRects(incomingRects)
+
+		const existingRects = orderedItems.value
+			.filter((i) => !i.hidden)
+			.map((i) => getItemBounds(i, items))
+		const existingBounds = unionRects(existingRects)
+
+		let dx = 0
+		let dy = 0
+		if (existingBounds && incomingBounds) {
+			dx = Math.round(existingBounds.x - incomingBounds.x)
+			dy = Math.round(existingBounds.y + existingBounds.height + 64 - incomingBounds.y)
+		}
+
+		const { mappedItems, mappedOrder, topLevelIds } = remapSceneItems(doc, dx, dy)
+		if (mappedOrder.length === 0) return []
+
+		const beforeItems: Record<string, CanvasItem | null> = {}
+		const afterItems: Record<string, CanvasItem | null> = {}
+		const beforeOrder = [...order.value]
+
+		for (const newId of mappedOrder) {
+			const item = mappedItems[newId]
+			items[newId] = item
+			beforeItems[newId] = null
+			afterItems[newId] = cloneItem(item)
+		}
+
+		order.value = [...order.value, ...mappedOrder]
+		history.recordPatch({
+			beforeItems,
+			afterItems,
+			beforeOrder,
+			afterOrder: [...order.value],
+		})
+		selectItems(topLevelIds)
+		bumpHistory()
+		return topLevelIds
+	}
+
 	return {
 		items,
 		order,
@@ -1537,6 +1780,7 @@ export const useCanvasStore = defineStore('canvas', () => {
 		setZoom,
 		zoomStep,
 		resetZoom,
+		setViewportInsets,
 		fitToScreen,
 		setGrid,
 		setSnapToObjects,
@@ -1547,5 +1791,7 @@ export const useCanvasStore = defineStore('canvas', () => {
 		saveDraft,
 		restoreDraft,
 		clearCanvas,
+		replaceSceneItems,
+		insertSceneItems,
 	}
 })

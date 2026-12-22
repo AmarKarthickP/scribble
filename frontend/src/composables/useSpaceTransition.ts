@@ -1,4 +1,5 @@
 import { reactive, readonly } from 'vue'
+import { readPersistedSettings } from '@/stores/settings'
 import type { SpaceCanvasMeta } from '@/stores/spaces'
 
 export interface CardRect {
@@ -63,6 +64,7 @@ function clearTimers() {
 }
 
 export function prefersReducedMotion(): boolean {
+	if (readPersistedSettings().reducedMotion) return true
 	if (typeof window === 'undefined' || !window.matchMedia) return false
 	return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }

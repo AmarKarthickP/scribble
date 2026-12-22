@@ -129,10 +129,11 @@ function buildElbowPoints(input: RouteInput): Point[] {
 	const srcRect = input.sourceRect ? inflateRect(input.sourceRect, OBSTACLE_PAD) : null
 	const dstRect = input.targetRect ? inflateRect(input.targetRect, OBSTACLE_PAD) : null
 	const ownObstacles = [srcRect, dstRect].filter(Boolean) as Rect[]
-	const allObstacles = [
-		...ownObstacles,
-		...(input.obstacles ?? []).map((r) => inflateRect(r, 6)),
-	]
+	const shrunkOwnObstacles = [input.sourceRect, input.targetRect]
+		.filter((r): r is Rect => Boolean(r))
+		.map((r) => inflateRect(r, -1))
+	const intermediateObstacles = (input.obstacles ?? []).map((r) => inflateRect(r, 6))
+	const allObstacles = [...ownObstacles, ...intermediateObstacles]
 
 	// User manually placed waypoints — respect them cleanly in orthogonal order
 	if (waypoints.length > 0) {
@@ -243,11 +244,18 @@ function buildElbowPoints(input: RouteInput): Point[] {
 			const dy = last.y - prev.y
 			if (dx * -eNorm.x + dy * -eNorm.y < -0.5) score += 2000
 		}
-		// Check collisions only on inner segments so touching start/end boundary doesn't penalize
-		const inner = pts.length > 2 ? pts.slice(1, -1) : pts
-		if (inner.length >= 2) {
-			if (pathHitsAnyRect(inner, ownObstacles)) score += 12000
-			else if (pathHitsAnyRect(inner, allObstacles)) score += 4000
+		// Check collisions without falsely penalizing 2-point straight facing segments
+		// against source/target OBSTACLE_PAD margins.
+		if (pathHitsAnyRect(pts, shrunkOwnObstacles)) {
+			score += 12000
+		} else if (pathHitsAnyRect(pts, intermediateObstacles)) {
+			score += 4000
+		} else if (pts.length > 2) {
+			const inner = pts.slice(1, -1)
+			if (inner.length >= 2) {
+				if (pathHitsAnyRect(inner, ownObstacles)) score += 12000
+				else if (pathHitsAnyRect(inner, allObstacles)) score += 4000
+			}
 		}
 		if (score < bestScore) {
 			bestScore = score

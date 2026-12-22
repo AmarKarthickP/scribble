@@ -61,15 +61,44 @@
 			</div>
 		</div>
 	</Dialog>
+
+	<!-- Confirm Clear Canvas Dialog -->
+	<Dialog
+		v-model:open="isConfirmClearOpen"
+		title="Clear Canvas"
+		size="sm"
+		:actions="[
+			{
+				label: 'Cancel',
+				variant: 'outline',
+				theme: 'gray',
+				onClick: () => {
+					isConfirmClearOpen = false
+				},
+			},
+			{
+				label: 'Clear Canvas',
+				variant: 'solid',
+				theme: 'red',
+				onClick: confirmClearCanvas,
+			},
+		]"
+	>
+		<p class="text-sm text-ink-gray-7 py-1">
+			Clear all items from this canvas? You can undo this action with Ctrl+Z.
+		</p>
+	</Dialog>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { Dialog, TextInput } from 'frappe-ui'
+import { openSettings } from '@/composables/useSettingsDialog'
 import { connectors } from '@/connectors/registry'
 import { frames } from '@/frames/registry'
 import { shapes } from '@/shapes/registry'
 import { useCanvasStore } from '@/stores/canvas'
+import { useSettingsStore } from '@/stores/settings'
 import { textPresets } from '@/text/registry'
 
 interface PaletteEntry {
@@ -87,12 +116,15 @@ const open = defineModel<boolean>({ required: true })
 const emit = defineEmits<{
 	'toggle-theme': []
 	'open-shortcuts': []
+	'open-templates': []
 	'select-tool': [tool: 'select' | 'hand' | 'connector' | 'text']
 }>()
 
 const store = useCanvasStore()
+const settingsStore = useSettingsStore()
 const query = ref('')
 const activeIndex = ref(0)
+const isConfirmClearOpen = ref(false)
 const inputRef = ref<{ focus?: () => void } | null>(null)
 
 watch(open, (isOpen) => {
@@ -207,11 +239,42 @@ const entries = computed<PaletteEntry[]>(() => {
 			run: () => emit('open-shortcuts'),
 		},
 		{
+			id: 'act-settings',
+			label: 'Open Settings',
+			group: 'General',
+			icon: 'lucide-settings',
+			shortcut: 'Ctrl+Shift+,',
+			keywords: ['settings', 'preferences', 'profile', 'theme'],
+			run: () => openSettings('profile'),
+		},
+		{
+			id: 'act-canvas-settings',
+			label: 'Canvas Settings',
+			group: 'Canvas',
+			icon: 'lucide-sliders-horizontal',
+			keywords: ['grid', 'snap', 'canvas', 'settings'],
+			run: () => openSettings('canvas'),
+		},
+		{
+			id: 'act-templates',
+			label: 'Browse Flowchart Templates',
+			group: 'Canvas',
+			icon: 'lucide-layout-template',
+			keywords: ['template', 'flowchart', 'diagram', 'gallery'],
+			run: () => emit('open-templates'),
+		},
+		{
 			id: 'act-clear',
 			label: 'Clear Canvas',
 			group: 'Canvas',
 			icon: 'lucide-trash-2',
-			run: () => store.clearCanvas(),
+			run: () => {
+				if (settingsStore.settings.confirmBeforeClear && store.itemCount > 0) {
+					isConfirmClearOpen.value = true
+				} else {
+					store.clearCanvas()
+				}
+			},
 		},
 	]
 
@@ -297,5 +360,10 @@ function runHighlighted() {
 function execute(entry: PaletteEntry) {
 	open.value = false
 	entry.run()
+}
+
+function confirmClearCanvas() {
+	isConfirmClearOpen.value = false
+	store.clearCanvas()
 }
 </script>
