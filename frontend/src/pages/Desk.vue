@@ -12,7 +12,8 @@
 				</div>
 			</div>
 			<div class="flex gap-3 items-center">
-				<Button v-if="!isSaved" variant="outline" theme="gray" size="sm" icon="lucide-save" @click="toggleSave" />
+				<Button v-if="!isSaved" variant="outline" theme="gray" size="sm" icon="lucide-save"
+					@click="toggleSave" />
 				<Button v-else variant="outline" theme="gray" size="sm" icon="lucide-save-check" @click="toggleSave" />
 				<Button variant="outline" theme="gray" size="sm" icon="lucide-undo-2" />
 				<Button variant="outline" theme="gray" size="sm" icon="lucide-redo-2" />
@@ -24,10 +25,58 @@
 		<div class="grid grid-cols-12 h-[90vh] px-4 pb-4">
 			<!-- Primary Sidebar -->
 			<div class="col-span-1 flex justify-between flex-col gap-4 items-start">
-				<div class="flex justify-between flex-col gap-3 items-center pt-10">
+				<div ref="sidebarRef" class="flex justify-between flex-col gap-3 items-center pt-10">
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-layout-template" tooltip="Templates" />
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-frame" tooltip="Frames" />
-					<Button variant="subtle" theme="gray" size="md" icon="lucide-shapes" tooltip="Elements" />
+					<Popover v-model:open="isShapesPopoverOpen" trigger="manual" side="right" align="start"
+						:offset="12" :collision-padding="16" :reference="sidebarRef ?? undefined">
+						<template #trigger>
+							<div @mouseenter="openShapesPopover" @mouseleave="scheduleCloseShapesPopover">
+								<Button variant="subtle" theme="gray" size="md" icon="lucide-shapes"
+									aria-label="Shapes" />
+							</div>
+						</template>
+						<template #default="{ close }">
+							<div class="px-3 py-2 flex flex-col gap-2 w-60 max-w-60 max-h-[calc(90vh-4.5rem)]"
+								@mouseenter="cancelCloseShapesPopover" @mouseleave="scheduleCloseShapesPopover">
+								<div class="flex justify-between items-center shrink-0">
+									<h1 class="text-ink-gray-5 text-md font-medium">Shapes</h1>
+									<div class="flex gap-1">
+										<Button variant="ghost" theme="gray" size="sm" icon="lucide-x"
+											class="!text-ink-gray-6" @click="close" />
+									</div>
+								</div>
+								<TextInput v-model="shapesSearchQuery" variant="outline" type="search"
+									placeholder="Search shapes" aria-label="Search shapes" class="w-full shrink-0">
+									<template #prefix>
+										<span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
+									</template>
+								</TextInput>
+								<!-- Categorized Shapes -->
+								<div v-if="groupedShapes.length" class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
+									<div v-for="group in groupedShapes" :key="group.id" class="space-y-2">
+										<h2 class="text-ink-gray-6 text-sm font-medium">{{ group.label }}</h2>
+										<div class="grid grid-cols-4 gap-2">
+											<Tooltip v-for="shape in group.shapes" :key="shape.type" :text="shape.label" side="bottom"
+												:hover-delay="200">
+												<button type="button" :aria-label="shape.label"
+													class="flex flex-col items-center gap-1 p-1 hover:scale-110 transition-all duration-200 ease-in-out cursor-pointer">
+													<!-- Shape Preview -->
+													<div class="w-10 h-9 flex items-center justify-center text-ink-gray-5">
+														<ShapeRenderer :shape="shape" />
+													</div>
+												</button>
+											</Tooltip>
+										</div>
+									</div>
+								</div>
+								<p v-else class="text-xs text-ink-gray-5 text-center py-4 shrink-0">
+									No shapes found
+								</p>
+							</div>
+
+						</template>
+					</Popover>
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-a-large-small" tooltip="Text" />
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-arrow-right" tooltip="Connector" />
 					<Button variant="subtle" theme="gray" size="md" icon="lucide-cloud-upload" tooltip="Upload" />
@@ -40,19 +89,25 @@
 			</div>
 
 			<!-- Scribble -->
-			<div class="col-span-9">
-				<RouterView />
+			<div class="col-span-9 flex items-center justify-center">
+				<!-- Router View -->
+				<div class="pb-20">
+					<img src="../../../scribble/public/images/arrow+text-vertical.png" alt="Scribble"
+						class="h-[400px]" />
+				</div>
 				<div class="absolute bottom-5 left-15 w-[77.5vw]">
 					<div class="flex justify-between items-center">
 						<div class="flex gap-3 items-center">
-							<Button variant="subtle" theme="gray" size="md" icon="lucide-maximize" tooltip="Full Screen" />
+							<Button variant="subtle" theme="gray" size="md" icon="lucide-maximize"
+								tooltip="Full Screen" />
 							<div class="w-32 bg-surface-gray-3 rounded-4 p-2">
-								<Slider :min="0" :max="100" value="100" tooltip="Zoom" />
+								<Slider :min="0" :max="100" value=80 tooltip="Zoom" />
 							</div>
 							<Button variant="subtle" theme="gray" size="md" icon="lucide-map" tooltip="Mini Map" />
 						</div>
 						<div>
-							<TabButtons v-model="activeCavasToolBarTab" :options="cavasToolBarTab" variant="subtle" />
+							<TabButtons v-model="activeCavasToolBarTab" :options="cavasToolBarTab" variant="subtle"
+								size="md" />
 						</div>
 						<div class="flex gap-3">
 							<Button variant="subtle" theme="gray" size="md" icon="lucide-layers" tooltip="Layers" />
@@ -82,8 +137,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Button, Avatar, Breadcrumbs, TabButtons, toast, Slider } from 'frappe-ui';
+import { computed, onBeforeUnmount, ref } from 'vue';
+import { Button, Avatar, Breadcrumbs, TabButtons, toast, Slider, Popover, TextInput, Tooltip } from 'frappe-ui';
+import { ShapeRenderer, shapeCategories, shapes } from '@/shapes/registry';
 
 // Property Tabs
 const activePropertyTab = ref('shape')
@@ -98,7 +154,7 @@ const activeCavasToolBarTab = ref('select')
 const cavasToolBarTab = [
 	{ label: 'Select', value: 'select', icon: 'lucide-mouse-pointer-2' },
 	{ label: 'Hand', value: 'hand', icon: 'lucide-hand' },
-	{ label: 'Pen', value: 'pen', icon: 'lucide-pen' },
+	{ label: 'Pen', value: 'pen', icon: 'lucide-pen-tool' },
 ]
 
 // Auto Save
@@ -112,4 +168,51 @@ function toggleSave() {
 		toast.info('Changes marked as unsaved')
 	}
 }
+
+// Shapes
+const sidebarRef = ref<HTMLElement | null>(null)
+const isShapesPopoverOpen = ref(false)
+let closeShapesTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelCloseShapesPopover() {
+	if (closeShapesTimer) {
+		clearTimeout(closeShapesTimer)
+		closeShapesTimer = null
+	}
+}
+
+function openShapesPopover() {
+	cancelCloseShapesPopover()
+	isShapesPopoverOpen.value = true
+}
+
+function scheduleCloseShapesPopover() {
+	cancelCloseShapesPopover()
+	closeShapesTimer = setTimeout(() => {
+		isShapesPopoverOpen.value = false
+	}, 150)
+}
+
+onBeforeUnmount(cancelCloseShapesPopover)
+
+const shapesSearchQuery = ref('');
+const filteredShapes = computed(() => {
+	const query = shapesSearchQuery.value.trim().toLowerCase()
+	if (!query) return shapes
+	return shapes.filter((shape) => {
+		const haystack = [shape.label, shape.type, shape.category, ...(shape.keywords ?? [])]
+			.join(' ')
+			.toLowerCase()
+		return haystack.includes(query)
+	})
+})
+const groupedShapes = computed(() =>
+	shapeCategories
+		.map((cat) => ({
+			...cat,
+			shapes: filteredShapes.value.filter((shape) => shape.category === cat.id),
+		}))
+		.filter((group) => group.shapes.length > 0),
+)
+
 </script>
