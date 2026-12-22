@@ -105,7 +105,17 @@ export const useCanvasStore = defineStore('canvas', () => {
 
 	const isDirty = ref(false)
 	const lastSavedAt = ref<string | null>(null)
+	const activeSpaceName = ref<string | null>(null)
 	let autoSaveTimer: ReturnType<typeof setTimeout> | null = null
+	let remoteSaveHandler: ((doc: SceneDocument) => Promise<void>) | null = null
+
+	function setRemoteSaveHandler(
+		handler: ((doc: SceneDocument) => Promise<void>) | null,
+		spaceName: string | null = null,
+	) {
+		remoteSaveHandler = handler
+		activeSpaceName.value = spaceName
+	}
 
 	const canUndo = computed(() => {
 		void historyVersion.value
@@ -151,8 +161,44 @@ export const useCanvasStore = defineStore('canvas', () => {
 		isDirty.value = true
 		if (autoSaveTimer) clearTimeout(autoSaveTimer)
 		autoSaveTimer = setTimeout(() => {
-			saveDraft(true)
+			if (remoteSaveHandler) {
+				void saveNow(true)
+			} else {
+				saveDraft(true)
+			}
 		}, 1200)
+	}
+
+	async function saveNow(silent = false): Promise<boolean> {
+		if (autoSaveTimer) {
+			clearTimeout(autoSaveTimer)
+			autoSaveTimer = null
+		}
+		if (!remoteSaveHandler) {
+			return saveDraft(silent)
+		}
+		try {
+			await remoteSaveHandler(serializeScene())
+			isDirty.value = false
+			lastSavedAt.value = new Date().toISOString()
+			return true
+		} catch (err) {
+			if (!silent) console.error('Failed to save space', err)
+			return false
+		}
+	}
+
+	function resetToBlank(title = 'Untitled') {
+		loadScene({
+			schemaVersion: 2,
+			meta: {
+				...defaultMeta(),
+				title,
+			},
+			camera: { panX: 0, panY: 0, zoom: 1 },
+			items: {},
+			order: [],
+		})
 	}
 
 	function bumpHistory() {
@@ -1431,6 +1477,10 @@ export const useCanvasStore = defineStore('canvas', () => {
 		clipboard,
 		isDirty,
 		lastSavedAt,
+		activeSpaceName,
+		setRemoteSaveHandler,
+		saveNow,
+		resetToBlank,
 		beginTransaction,
 		captureInTransaction,
 		commitTransaction,

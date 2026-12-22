@@ -154,13 +154,13 @@ website_route_rules = [
 # -----------
 # Permissions evaluated in scripted ways
 
-# permission_query_conditions = {
-# 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
-# }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+permission_query_conditions = {
+	"Scribble Space": "scribble.scribble.doctype.scribble_space.scribble_space.get_permission_query_conditions",
+}
+
+has_permission = {
+	"Scribble Space": "scribble.scribble.doctype.scribble_space.scribble_space.has_permission",
+}
 
 # Document Events
 # ---------------

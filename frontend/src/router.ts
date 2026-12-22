@@ -6,8 +6,14 @@ import { usersStore } from '@/stores/users'
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
+    name: 'Home',
+    component: () => import('@/pages/Home.vue'),
+  },
+  {
+    path: '/space/:name',
     name: 'Space',
     component: () => import('@/pages/Space.vue'),
+    props: true,
   },
   {
     path: '/not-permitted',

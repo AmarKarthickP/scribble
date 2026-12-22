@@ -28,7 +28,7 @@
 				<div>
 					<Breadcrumbs
 						:items="[
-							{ label: 'Space' },
+							{ label: 'Space', route: { name: 'Home' } },
 							{ label: canvas.meta.title },
 						]"
 					/>
@@ -661,6 +661,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
 	Avatar,
 	Breadcrumbs,
@@ -675,7 +676,7 @@ import {
 } from 'frappe-ui'
 import defaultAvatar from '@/assets/people/amar-karthick-p.png'
 import SpaceCanvas from '@/canvas/SpaceCanvas.vue'
-import type { ThemeMode, ToolId } from '@/canvas/types'
+import type { SceneDocument, ThemeMode, ToolId } from '@/canvas/types'
 import CommandPalette from '@/components/CommandPalette.vue'
 import FormatPanel from '@/components/FormatPanel.vue'
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
@@ -698,6 +699,7 @@ import {
 	type ShapeDefinition,
 } from '@/shapes/registry'
 import { useCanvasStore } from '@/stores/canvas'
+import { useSpacesStore } from '@/stores/spaces'
 import { usersStore } from '@/stores/users'
 import {
 	TextRenderer,
@@ -706,9 +708,18 @@ import {
 	type TextDefinition,
 } from '@/text/registry'
 
+const props = defineProps<{
+	name?: string
+}>()
+
+const route = useRoute()
+const router = useRouter()
 const canvas = useCanvasStore()
+const spacesStore = useSpacesStore()
 const users = usersStore()
 const { setColorScheme } = useColorScheme()
+
+const spaceName = computed(() => props.name || String(route.params.name || ''))
 
 const logoUrl = '/assets/scribble/images/arrow+text-horizontal.png'
 
@@ -766,8 +777,8 @@ function toggleTheme() {
 	setTheme(canvas.meta.theme === 'dark' ? 'light' : 'dark')
 }
 
-function handleSave() {
-	const ok = canvas.saveDraft(false)
+async function handleSave() {
+	const ok = await canvas.saveNow(false)
 	if (ok) toast.success('Changes saved successfully')
 	else toast.error('Could not save changes')
 }
@@ -915,13 +926,51 @@ const groupedConnectors = computed(() => {
 		.filter((group) => group.connectors.length > 0)
 })
 
+async function loadCurrentSpace(id: string) {
+	if (!id) {
+		router.replace({ name: 'Home' })
+		return
+	}
+	try {
+		const doc = await spacesStore.getSpace(id)
+		let parsed: SceneDocument | null = null
+		if (doc.scene_json) {
+			try {
+				const candidate = JSON.parse(doc.scene_json) as SceneDocument
+				if (candidate?.schemaVersion === 2 && candidate.items && Array.isArray(candidate.order)) {
+					parsed = candidate
+				}
+			} catch {
+				parsed = null
+			}
+		}
+		if (parsed) {
+			canvas.loadScene({
+				...parsed,
+				meta: { ...parsed.meta, title: doc.title },
+			})
+		} else {
+			canvas.resetToBlank(doc.title)
+		}
+		canvas.setRemoteSaveHandler(
+			(scene) => spacesStore.saveSpace(id, scene, canvas.meta.title),
+			id,
+		)
+		setColorScheme(canvas.meta.theme)
+	} catch (err) {
+		console.error(err)
+		toast.error('Could not load space')
+		router.replace({ name: 'Home' })
+	}
+}
+
 onMounted(() => {
-	canvas.restoreDraft()
-	setColorScheme(canvas.meta.theme)
+	void loadCurrentSpace(spaceName.value)
 	document.addEventListener('fullscreenchange', onFullscreenChange)
 })
 
 onBeforeUnmount(() => {
+	canvas.setRemoteSaveHandler(null, null)
 	;(Object.keys(openPopover) as PopoverKey[]).forEach(cancelClosePopover)
 	document.removeEventListener('fullscreenchange', onFullscreenChange)
 })
