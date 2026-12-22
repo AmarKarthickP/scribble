@@ -70,7 +70,7 @@
 						:key="starter.id"
 						type="button"
 						class="group rounded-4 border border-outline-gray-1 bg-surface-sidebar p-4 space-y-2 hover:border-outline-gray-3 hover:shadow-sm transition-all text-left cursor-pointer"
-						@click="createFromStarter(starter.id, starter.defaultTitle)"
+						@click="createFromStarter(starter.id, starter.defaultTitle, $event)"
 					>
 						<div class="w-9 h-9 rounded-3 bg-surface-gray-2 flex items-center justify-center text-ink-gray-7 group-hover:bg-surface-gray-3 transition-colors">
 							<span :class="starter.icon" class="size-4" />
@@ -123,10 +123,14 @@
 					:key="space.name"
 					:ref="(el) => setSpaceCardRef(space.name, el)"
 					class="group rounded-4 border border-outline-gray-1 bg-surface-sidebar hover:border-outline-gray-3 hover:shadow-sm transition-all cursor-pointer overflow-hidden flex flex-col"
-					@click="openSpace(space.name, space.title)"
+					@click="openSpace(space)"
 				>
-					<!-- Subtle Canvas Preview Header -->
-					<div class="h-28 bg-surface-base bg-dot-grid border-b border-outline-gray-1 flex items-center justify-center text-ink-gray-4">
+					<!-- Actual Canvas Background Preview -->
+					<div
+						class="h-28 bg-surface-base border-b border-outline-gray-1 flex items-center justify-center text-ink-gray-4"
+						:class="{ dark: space.canvas_meta?.theme === 'dark' }"
+						:style="getCardCanvasBackground(space)"
+					>
 						<span class="lucide-workflow size-7 opacity-40 group-hover:opacity-70 transition-opacity" />
 					</div>
 
@@ -139,7 +143,7 @@
 								<span>{{ formatUpdated(space.last_edited_at || space.modified) }}</span>
 								<Badge
 									:label="space.status"
-									:theme="space.status === 'Published' ? 'green' : 'gray'"
+									:theme="space.status === 'Published' ? 'green' : 'red'"
 									size="sm"
 									variant="subtle"
 								/>
@@ -242,6 +246,7 @@ import {
 	toast,
 } from 'frappe-ui'
 import defaultAvatar from '@/assets/people/amar-karthick-p.png'
+import { getGridBackgroundStyle } from '@/canvas/camera'
 import { buildStarterScene, type StarterId } from '@/canvas/starters'
 import { useSpaceTransition } from '@/composables/useSpaceTransition'
 import { useSpacesStore, type SpaceSummary } from '@/stores/spaces'
@@ -326,7 +331,7 @@ function openCreateDialog(starter: StarterId) {
 }
 
 async function confirmCreateSpace() {
-	if (isCreating.value) return
+	if (isCreating.value || spaceTransition.state.phase !== 'idle') return
 	isCreating.value = true
 	try {
 		const title = newSpaceTitle.value.trim() || 'Untitled'
@@ -336,7 +341,14 @@ async function confirmCreateSpace() {
 				: buildStarterScene(selectedStarter.value, title)
 		const created = await spacesStore.createSpace(title, scene)
 		isCreateDialogOpen.value = false
-		router.push({ name: 'Space', params: { name: created.name } })
+		spaceTransition.startExpandFromCenter(
+			created.name,
+			created.title,
+			() => {
+				router.push({ name: 'Space', params: { name: created.name } })
+			},
+			created.canvas_meta ?? null,
+		)
 	} catch (err) {
 		console.error(err)
 		toast.error('Could not create space')
@@ -345,13 +357,37 @@ async function confirmCreateSpace() {
 	}
 }
 
-async function createFromStarter(starter: StarterId, defaultTitle: string) {
-	if (isCreating.value) return
+async function createFromStarter(
+	starter: StarterId,
+	defaultTitle: string,
+	event?: MouseEvent,
+) {
+	if (isCreating.value || spaceTransition.state.phase !== 'idle') return
+	const sourceEl = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null
 	isCreating.value = true
 	try {
 		const scene = starter === 'blank' ? null : buildStarterScene(starter, defaultTitle)
 		const created = await spacesStore.createSpace(defaultTitle, scene)
-		router.push({ name: 'Space', params: { name: created.name } })
+		if (sourceEl) {
+			spaceTransition.startExpandFromElement(
+				sourceEl,
+				created.name,
+				created.title,
+				() => {
+					router.push({ name: 'Space', params: { name: created.name } })
+				},
+				created.canvas_meta ?? null,
+			)
+		} else {
+			spaceTransition.startExpandFromCenter(
+				created.name,
+				created.title,
+				() => {
+					router.push({ name: 'Space', params: { name: created.name } })
+				},
+				created.canvas_meta ?? null,
+			)
+		}
 	} catch (err) {
 		console.error(err)
 		toast.error('Could not create space')
@@ -389,12 +425,23 @@ async function confirmRenameSpace() {
 	}
 }
 
-function openSpace(name: string, title = '') {
+function getCardCanvasBackground(space: SpaceSummary) {
+	const grid = space.canvas_meta?.grid ?? { visible: true, size: 20, style: 'dots' as const }
+	return getGridBackgroundStyle({ panX: 0, panY: 0, zoom: 1 }, { ...grid, snap: false })
+}
+
+function openSpace(space: SpaceSummary) {
 	if (spaceTransition.state.phase !== 'idle') return
-	const cardEl = spaceCardRefs.get(name) ?? null
-	spaceTransition.startExpandFromElement(cardEl, name, title, () => {
-		router.push({ name: 'Space', params: { name } })
-	})
+	const cardEl = spaceCardRefs.get(space.name) ?? null
+	spaceTransition.startExpandFromElement(
+		cardEl,
+		space.name,
+		space.title,
+		() => {
+			router.push({ name: 'Space', params: { name: space.name } })
+		},
+		space.canvas_meta ?? null,
+	)
 }
 
 function getSpaceActions(space: SpaceSummary) {
@@ -402,7 +449,7 @@ function getSpaceActions(space: SpaceSummary) {
 		{
 			label: 'Open',
 			icon: 'lucide-external-link',
-			onClick: () => openSpace(space.name, space.title),
+			onClick: () => openSpace(space),
 		},
 		{
 			label: 'Rename',

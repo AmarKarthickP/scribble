@@ -1,7 +1,12 @@
 import { defineStore } from 'pinia'
 import { frappeRequest } from 'frappe-ui'
 import { ref } from 'vue'
-import type { SceneDocument } from '@/canvas/types'
+import type { GridSettings, SceneDocument, ThemeMode } from '@/canvas/types'
+
+export interface SpaceCanvasMeta {
+	theme: ThemeMode
+	grid: Pick<GridSettings, 'visible' | 'size' | 'style'>
+}
 
 export interface SpaceSummary {
 	name: string
@@ -14,6 +19,7 @@ export interface SpaceSummary {
 	last_edited_at: string | null
 	creation: string
 	modified: string
+	canvas_meta?: SpaceCanvasMeta
 }
 
 export interface SpaceDetail extends SpaceSummary {
@@ -92,6 +98,14 @@ export const useSpacesStore = defineStore('scribble-spaces', () => {
 				last_edited_by: result.last_edited_by,
 				last_edited_at: result.last_edited_at,
 				modified: result.modified,
+				canvas_meta: {
+					theme: scene.meta.theme,
+					grid: {
+						visible: scene.meta.grid.visible,
+						size: scene.meta.grid.size,
+						style: scene.meta.grid.style,
+					},
+				},
 			}
 		}
 	}

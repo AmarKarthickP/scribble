@@ -11,10 +11,11 @@
 			:class="state.expanded ? 'opacity-100' : 'opacity-0'"
 		/>
 
-		<!-- Expanding dot-grid surface using GPU-composited clip-path -->
+		<!-- Expanding canvas surface using GPU-composited clip-path -->
 		<div
-			class="expanding-surface absolute inset-0 bg-surface-base bg-dot-grid"
-			:style="surfaceClipStyle"
+			class="expanding-surface absolute inset-0 bg-surface-base"
+			:class="{ dark: state.canvasMeta?.theme === 'dark' }"
+			:style="[surfaceClipStyle, surfaceGridStyle]"
 		>
 			<!-- Card preview content fades out quickly as it opens into the canvas -->
 			<div
@@ -44,9 +45,15 @@
 
 <script setup lang="ts">
 import { computed, type CSSProperties } from 'vue'
+import { getGridBackgroundStyle } from '@/canvas/camera'
 import { useSpaceTransition } from '@/composables/useSpaceTransition'
 
 const { state } = useSpaceTransition()
+
+const surfaceGridStyle = computed<CSSProperties>(() => {
+	const grid = state.canvasMeta?.grid ?? { visible: true, size: 20, style: 'dots' as const }
+	return getGridBackgroundStyle({ panX: 0, panY: 0, zoom: 1 }, { ...grid, snap: false })
+})
 
 const surfaceClipStyle = computed<CSSProperties>(() => {
 	const r = state.rect

@@ -19,6 +19,51 @@ LIST_FIELDS = [
 	"modified",
 ]
 
+DEFAULT_CANVAS_META = {
+	"theme": "light",
+	"grid": {
+		"visible": True,
+		"size": 20,
+		"style": "dots",
+	},
+}
+
+
+def _extract_canvas_meta(scene_json: str | dict | None) -> dict:
+	if not scene_json:
+		return {
+			"theme": DEFAULT_CANVAS_META["theme"],
+			"grid": dict(DEFAULT_CANVAS_META["grid"]),
+		}
+	try:
+		data = json.loads(scene_json) if isinstance(scene_json, str) else scene_json
+	except (TypeError, ValueError):
+		return {
+			"theme": DEFAULT_CANVAS_META["theme"],
+			"grid": dict(DEFAULT_CANVAS_META["grid"]),
+		}
+	if not isinstance(data, dict):
+		return {
+			"theme": DEFAULT_CANVAS_META["theme"],
+			"grid": dict(DEFAULT_CANVAS_META["grid"]),
+		}
+	meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+	raw_grid = meta.get("grid") if isinstance(meta.get("grid"), dict) else {}
+	theme = meta.get("theme") if meta.get("theme") in ("light", "dark") else "light"
+	style = raw_grid.get("style") if raw_grid.get("style") in ("dots", "lines", "none") else "dots"
+	size = raw_grid.get("size")
+	if not isinstance(size, (int, float)) or size <= 0:
+		size = 20
+	visible = bool(raw_grid.get("visible", style != "none"))
+	return {
+		"theme": theme,
+		"grid": {
+			"visible": visible,
+			"size": size,
+			"style": style,
+		},
+	}
+
 
 def _require_app_permission():
 	if not check_app_permission():
@@ -41,18 +86,21 @@ def _normalize_scene_json(scene_json: str | dict | None) -> str:
 
 @frappe.whitelist()
 def list_spaces(search: str | None = None):
-	"""List Scribble Spaces accessible to the current user (without scene JSON payload)."""
+	"""List Scribble Spaces accessible to the current user (without full scene JSON payload)."""
 	_require_app_permission()
 	filters = {}
 	if search and search.strip():
 		filters["title"] = ["like", f"%{search.strip()}%"]
-	return frappe.get_list(
+	rows = frappe.get_list(
 		"Scribble Space",
-		fields=LIST_FIELDS,
+		fields=[*LIST_FIELDS, "scene_json"],
 		filters=filters,
 		order_by="last_edited_at desc, modified desc",
 		limit_page_length=100,
 	)
+	for row in rows:
+		row["canvas_meta"] = _extract_canvas_meta(row.pop("scene_json", None))
+	return rows
 
 
 @frappe.whitelist()
@@ -101,6 +149,7 @@ def create_space(title: str = "Untitled", scene_json: str | dict | None = None):
 		"last_edited_at": doc.last_edited_at,
 		"creation": doc.creation,
 		"modified": doc.modified,
+		"canvas_meta": _extract_canvas_meta(doc.scene_json),
 	}
 
 
@@ -169,6 +218,7 @@ def duplicate_space(name: str):
 		"last_edited_at": copy.last_edited_at,
 		"creation": copy.creation,
 		"modified": copy.modified,
+		"canvas_meta": _extract_canvas_meta(copy.scene_json),
 	}
 
 

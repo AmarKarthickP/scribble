@@ -1,4 +1,5 @@
 import { reactive, readonly } from 'vue'
+import type { SpaceCanvasMeta } from '@/stores/spaces'
 
 export interface CardRect {
 	top: number
@@ -19,6 +20,7 @@ interface SpaceTransitionState {
 	viewport: { width: number; height: number }
 	title: string
 	sourceSpaceName: string | null
+	canvasMeta: SpaceCanvasMeta | null
 	openedFromCard: boolean
 }
 
@@ -29,6 +31,7 @@ const state = reactive<SpaceTransitionState>({
 	viewport: { width: 0, height: 0 },
 	title: '',
 	sourceSpaceName: null,
+	canvasMeta: null,
 	openedFromCard: false,
 })
 
@@ -70,6 +73,7 @@ export function useSpaceTransition() {
 		spaceName: string,
 		title: string,
 		onCovered: () => void,
+		canvasMeta?: SpaceCanvasMeta | null,
 	) {
 		clearTimers()
 
@@ -78,6 +82,7 @@ export function useSpaceTransition() {
 			state.expanded = false
 			state.rect = null
 			state.sourceSpaceName = null
+			state.canvasMeta = null
 			state.openedFromCard = false
 			onCovered()
 			return
@@ -102,11 +107,66 @@ export function useSpaceTransition() {
 		}
 		state.title = title
 		state.sourceSpaceName = spaceName
+		state.canvasMeta = canvasMeta ?? null
 		state.openedFromCard = true
 		state.expanded = false
 		state.phase = 'expanding'
 
 		// Wait for initial clipped frame to paint before expanding to fullscreen
+		raf1 = requestAnimationFrame(() => {
+			raf2 = requestAnimationFrame(() => {
+				state.expanded = true
+			})
+		})
+
+		expandTimer = setTimeout(() => {
+			onCovered()
+		}, EXPAND_DURATION_MS)
+	}
+
+	function startExpandFromCenter(
+		spaceName: string,
+		title: string,
+		onCovered: () => void,
+		canvasMeta?: SpaceCanvasMeta | null,
+	) {
+		clearTimers()
+
+		if (prefersReducedMotion()) {
+			state.phase = 'idle'
+			state.expanded = false
+			state.rect = null
+			state.sourceSpaceName = null
+			state.canvasMeta = null
+			state.openedFromCard = false
+			onCovered()
+			return
+		}
+
+		const vw = window.innerWidth
+		const vh = window.innerHeight
+		const width = Math.min(340, vw * 0.8)
+		const height = Math.min(200, vh * 0.5)
+		const left = (vw - width) / 2
+		const top = (vh - height) / 2
+
+		state.rect = {
+			top,
+			left,
+			width,
+			height,
+			right: left + width,
+			bottom: top + height,
+			radius: '12px',
+		}
+		state.viewport = { width: vw, height: vh }
+		state.title = title
+		state.sourceSpaceName = spaceName
+		state.canvasMeta = canvasMeta ?? null
+		state.openedFromCard = true
+		state.expanded = false
+		state.phase = 'expanding'
+
 		raf1 = requestAnimationFrame(() => {
 			raf2 = requestAnimationFrame(() => {
 				state.expanded = true
@@ -140,12 +200,14 @@ export function useSpaceTransition() {
 		state.rect = null
 		state.title = ''
 		state.sourceSpaceName = null
+		state.canvasMeta = null
 		state.openedFromCard = false
 	}
 
 	return {
 		state: readonly(state),
 		startExpandFromElement,
+		startExpandFromCenter,
 		finishReveal,
 		reset,
 	}
