@@ -11,32 +11,57 @@
 			@exit-zen="isZenMode = false"
 		/>
 
-		<!-- Navbar (slides up in Zen Mode) -->
+		<!-- Navbar (slides in from top on open / slides up in Zen Mode) -->
 		<div
 			class="fixed top-0 inset-x-0 z-20 p-4 flex items-center justify-between pointer-events-none transition-all duration-500 ease-in-out"
-			:class="isZenMode ? '-translate-y-full opacity-0' : 'translate-y-0 opacity-100'"
+			:class="isChromeHidden ? '-translate-y-full opacity-0' : 'translate-y-0 opacity-100'"
 		>
 			<div
 				class="flex items-center gap-5"
-				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+				:class="isChromeHidden ? 'pointer-events-none' : 'pointer-events-auto'"
 			>
 				<img
 					:src="logoUrl"
 					alt=""
 					class="h-10"
 				/>
-				<div>
-					<Breadcrumbs
-						:items="[
-							{ label: 'Space', route: { name: 'Home' } },
-							{ label: canvas.meta.title },
-						]"
+				<div class="flex items-center">
+					<router-link
+						:to="{ name: 'Home' }"
+						class="flex items-center rounded-4 px-0.5 py-1 text-lg-medium leading-tighter text-ink-gray-5 hover:text-ink-gray-7 transition-colors"
+					>
+						Space
+					</router-link>
+					<span
+						class="mx-1 text-base text-ink-gray-4 select-none"
+						aria-hidden="true"
+					>/</span>
+					<TextInput
+						v-if="isEditingTitle"
+						ref="titleInputRef"
+						v-model="draftTitle"
+						size="lg"
+						variant="ghost"
+						class="w-48 -translate-x-1"
+						aria-label="Space name"
+						@blur="saveTitle"
+						@keydown.enter.prevent="saveTitle"
+						@keydown.escape.prevent="cancelEditTitle"
 					/>
+					<button
+						v-else
+						type="button"
+						class="flex items-center rounded-4 px-2 py-1 text-lg-medium leading-tighter text-ink-gray-9 hover:bg-surface-gray-2 transition-colors cursor-text truncate max-w-[260px]"
+						title="Click to rename space"
+						@click="startEditTitle"
+					>
+						{{ canvas.meta.title }}
+					</button>
 				</div>
 			</div>
 			<div
 				class="flex gap-3 items-center"
-				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+				:class="isChromeHidden ? 'pointer-events-none' : 'pointer-events-auto'"
 			>
 				<Button
 					v-if="canvas.isDirty"
@@ -89,15 +114,15 @@
 			</div>
 		</div>
 
-		<!-- Primary Sidebar (slides left in Zen Mode) -->
+		<!-- Primary Sidebar (slides in from left on open / slides left in Zen Mode) -->
 		<div
 			class="fixed left-4 top-[4.5rem] bottom-4 z-20 flex flex-col justify-between items-start pointer-events-none transition-all duration-500 ease-in-out"
-			:class="isZenMode ? '-translate-x-[calc(100%+2rem)] opacity-0' : 'translate-x-0 opacity-100'"
+			:class="isChromeHidden ? '-translate-x-[calc(100%+2rem)] opacity-0' : 'translate-x-0 opacity-100'"
 		>
 			<div
 				ref="sidebarRef"
 				class="flex flex-col gap-3 items-center pt-10"
-				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+				:class="isChromeHidden ? 'pointer-events-none' : 'pointer-events-auto'"
 			>
 				<Button
 					variant="subtle"
@@ -516,7 +541,7 @@
 			</div>
 			<div
 				class="flex flex-col gap-3 items-center"
-				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+				:class="isChromeHidden ? 'pointer-events-none' : 'pointer-events-auto'"
 			>
 				<Button
 					variant="subtle"
@@ -535,17 +560,17 @@
 			</div>
 		</div>
 
-		<!-- Bottom Canvas Toolbar (slides down in Zen Mode) -->
+		<!-- Bottom Canvas Toolbar (slides in from bottom on open / slides down in Zen Mode) -->
 		<div
 			class="fixed bottom-4 left-16 z-20 flex justify-between items-center pointer-events-none transition-all duration-500 ease-in-out"
 			:class="[
 				isFormatPanelOpen ? 'right-[17rem]' : 'right-4',
-				isZenMode ? 'translate-y-[calc(100%+2rem)] opacity-0' : 'translate-y-0 opacity-100',
+				isChromeHidden ? 'translate-y-[calc(100%+2rem)] opacity-0' : 'translate-y-0 opacity-100',
 			]"
 		>
 			<div
 				class="flex gap-3 items-center"
-				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+				:class="isChromeHidden ? 'pointer-events-none' : 'pointer-events-auto'"
 			>
 				<Button
 					variant="subtle"
@@ -574,7 +599,7 @@
 					@click="toast.info('Mini Map arrives in Phase 3.')"
 				/>
 			</div>
-			<div :class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'">
+			<div :class="isChromeHidden ? 'pointer-events-none' : 'pointer-events-auto'">
 				<TabButtons
 					v-model="activeCanvasTool"
 					:options="canvasToolTabs"
@@ -584,7 +609,7 @@
 			</div>
 			<div
 				class="flex gap-3"
-				:class="isZenMode ? 'pointer-events-none' : 'pointer-events-auto'"
+				:class="isChromeHidden ? 'pointer-events-none' : 'pointer-events-auto'"
 			>
 				<Button
 					v-if="!isFormatPanelOpen"
@@ -638,10 +663,10 @@
 			</div>
 		</Transition>
 
-		<!-- Format (slides right when hidden or in Zen Mode) -->
+		<!-- Format (slides in from right on open / slides right when hidden or in Zen Mode) -->
 		<FormatPanel
 			:requested-tab="requestedFormatTab"
-			:hidden="!isFormatPanelOpen || isZenMode"
+			:hidden="!isFormatPanelOpen || isChromeHidden"
 			@close="isFormatPanelOpen = false"
 			@set-theme="setTheme"
 		/>
@@ -660,11 +685,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
 	Avatar,
-	Breadcrumbs,
 	Button,
 	Popover,
 	Slider,
@@ -680,6 +704,7 @@ import type { SceneDocument, ThemeMode, ToolId } from '@/canvas/types'
 import CommandPalette from '@/components/CommandPalette.vue'
 import FormatPanel from '@/components/FormatPanel.vue'
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
+import { FADE_DURATION_MS, prefersReducedMotion, useSpaceTransition } from '@/composables/useSpaceTransition'
 import {
 	ConnectorRenderer,
 	connectorCategories,
@@ -717,6 +742,7 @@ const router = useRouter()
 const canvas = useCanvasStore()
 const spacesStore = useSpacesStore()
 const users = usersStore()
+const spaceTransition = useSpaceTransition()
 const { setColorScheme } = useColorScheme()
 
 const spaceName = computed(() => props.name || String(route.params.name || ''))
@@ -749,6 +775,67 @@ const isCommandPaletteOpen = ref(false)
 const isShortcutsOpen = ref(false)
 const isFullscreen = ref(false)
 const isZenMode = ref(false)
+const isChromeEntered = ref(prefersReducedMotion())
+const isChromeHidden = computed(() => isZenMode.value || !isChromeEntered.value)
+
+let entranceRaf1: number | null = null
+let entranceRaf2: number | null = null
+let entranceTimer: ReturnType<typeof setTimeout> | null = null
+
+function triggerChromeEntrance(delayMs = 0) {
+	if (prefersReducedMotion()) {
+		isChromeEntered.value = true
+		return
+	}
+	const start = () => {
+		entranceRaf1 = requestAnimationFrame(() => {
+			entranceRaf2 = requestAnimationFrame(() => {
+				isChromeEntered.value = true
+			})
+		})
+	}
+	if (delayMs > 0) {
+		entranceTimer = setTimeout(start, delayMs)
+	} else {
+		start()
+	}
+}
+
+// Inline Space Name Editing
+const isEditingTitle = ref(false)
+const draftTitle = ref('')
+const titleInputRef = ref<{ focus?: () => void } | null>(null)
+
+function startEditTitle() {
+	draftTitle.value = canvas.meta.title
+	isEditingTitle.value = true
+	nextTick(() => {
+		titleInputRef.value?.focus?.()
+	})
+}
+
+function cancelEditTitle() {
+	isEditingTitle.value = false
+	draftTitle.value = canvas.meta.title
+}
+
+async function saveTitle() {
+	if (!isEditingTitle.value) return
+	isEditingTitle.value = false
+	const clean = draftTitle.value.trim()
+	if (!clean || clean === canvas.meta.title) return
+	const previous = canvas.meta.title
+	canvas.setTitle(clean)
+	if (spaceName.value) {
+		try {
+			await spacesStore.renameSpace(spaceName.value, clean)
+		} catch (err) {
+			console.error(err)
+			canvas.setTitle(previous)
+			toast.error('Could not rename space')
+		}
+	}
+}
 
 watch(isZenMode, (zen) => {
 	if (zen) {
@@ -967,9 +1054,19 @@ async function loadCurrentSpace(id: string) {
 onMounted(() => {
 	void loadCurrentSpace(spaceName.value)
 	document.addEventListener('fullscreenchange', onFullscreenChange)
+
+	const cameFromCard = spaceTransition.state.phase === 'expanding'
+	if (cameFromCard) {
+		spaceTransition.finishReveal()
+	}
+	triggerChromeEntrance(cameFromCard ? FADE_DURATION_MS : 0)
 })
 
 onBeforeUnmount(() => {
+	if (entranceRaf1 !== null) cancelAnimationFrame(entranceRaf1)
+	if (entranceRaf2 !== null) cancelAnimationFrame(entranceRaf2)
+	if (entranceTimer) clearTimeout(entranceTimer)
+	spaceTransition.reset()
 	canvas.setRemoteSaveHandler(null, null)
 	;(Object.keys(openPopover) as PopoverKey[]).forEach(cancelClosePopover)
 	document.removeEventListener('fullscreenchange', onFullscreenChange)

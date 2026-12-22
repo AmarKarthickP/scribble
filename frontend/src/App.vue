@@ -2,6 +2,7 @@
   <FrappeUIProvider>
     <NotPermitted v-if="route.name === 'Not Permitted'" />
     <router-view v-else :key="routeKey" />
+    <SpaceTransitionOverlay />
   </FrappeUIProvider>
 </template>
 
@@ -9,6 +10,7 @@
 import { computed, provide } from 'vue'
 import { useRoute } from 'vue-router'
 import { FrappeUIProvider, setConfig, useColorScheme } from 'frappe-ui'
+import SpaceTransitionOverlay from '@/components/SpaceTransitionOverlay.vue'
 import NotPermitted from '@/pages/NotPermitted.vue'
 import { sessionStore } from '@/stores/session'
 

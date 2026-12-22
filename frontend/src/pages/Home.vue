@@ -121,8 +121,9 @@
 				<div
 					v-for="space in spacesStore.spaces"
 					:key="space.name"
+					:ref="(el) => setSpaceCardRef(space.name, el)"
 					class="group rounded-4 border border-outline-gray-1 bg-surface-sidebar hover:border-outline-gray-3 hover:shadow-sm transition-all cursor-pointer overflow-hidden flex flex-col"
-					@click="openSpace(space.name)"
+					@click="openSpace(space.name, space.title)"
 				>
 					<!-- Subtle Canvas Preview Header -->
 					<div class="h-28 bg-surface-base bg-dot-grid border-b border-outline-gray-1 flex items-center justify-center text-ink-gray-4">
@@ -242,12 +243,23 @@ import {
 } from 'frappe-ui'
 import defaultAvatar from '@/assets/people/amar-karthick-p.png'
 import { buildStarterScene, type StarterId } from '@/canvas/starters'
+import { useSpaceTransition } from '@/composables/useSpaceTransition'
 import { useSpacesStore, type SpaceSummary } from '@/stores/spaces'
 import { usersStore } from '@/stores/users'
 
 const router = useRouter()
 const spacesStore = useSpacesStore()
 const users = usersStore()
+const spaceTransition = useSpaceTransition()
+const spaceCardRefs = new Map<string, HTMLElement>()
+
+function setSpaceCardRef(name: string, el: unknown) {
+	if (el instanceof HTMLElement) {
+		spaceCardRefs.set(name, el)
+	} else {
+		spaceCardRefs.delete(name)
+	}
+}
 
 const logoUrl = '/assets/scribble/images/arrow+text-horizontal.png'
 const currentUser = computed(() => users.getUser('sessionUser'))
@@ -377,8 +389,12 @@ async function confirmRenameSpace() {
 	}
 }
 
-function openSpace(name: string) {
-	router.push({ name: 'Space', params: { name } })
+function openSpace(name: string, title = '') {
+	if (spaceTransition.state.phase !== 'idle') return
+	const cardEl = spaceCardRefs.get(name) ?? null
+	spaceTransition.startExpandFromElement(cardEl, name, title, () => {
+		router.push({ name: 'Space', params: { name } })
+	})
 }
 
 function getSpaceActions(space: SpaceSummary) {
@@ -386,7 +402,7 @@ function getSpaceActions(space: SpaceSummary) {
 		{
 			label: 'Open',
 			icon: 'lucide-external-link',
-			onClick: () => openSpace(space.name),
+			onClick: () => openSpace(space.name, space.title),
 		},
 		{
 			label: 'Rename',
