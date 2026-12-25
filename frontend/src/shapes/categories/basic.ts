@@ -24,10 +24,12 @@ export const basicShapes: ShapeDefinition[] = [
 		keywords: ['rect', 'box', 'card'],
 		defaultSize: { width: 160, height: 80 },
 		defaultProperties: { ...DEFAULT_STYLE },
-		getGeometry: ({ width, height }) => ({
+		getGeometry: ({ width, height, properties }) => ({
 			kind: 'rect',
 			width,
 			height,
+			rx: properties.cornerRadius ?? 0,
+			ry: properties.cornerRadius ?? 0,
 		}),
 	},
 	{

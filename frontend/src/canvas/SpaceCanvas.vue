@@ -80,26 +80,30 @@
 
 					<!-- Inline Shape Text -->
 					<div
-						class="absolute inset-0 flex overflow-hidden"
+						class="absolute inset-0 flex"
 						:class="[
 							shapeTextVerticalClass(item),
-							store.editingId === item.id ? 'pointer-events-auto' : 'pointer-events-none',
+							store.editingId === item.id && store.editingKind === 'shape'
+								? 'pointer-events-auto overflow-visible'
+								: 'pointer-events-none overflow-hidden',
 						]"
 						:style="shapeTextPaddingStyle(item)"
+						@pointerdown="store.editingId === item.id && store.editingKind === 'shape' ? $event.stopPropagation() : undefined"
 					>
-						<textarea
+						<TextInput
 							v-if="store.editingId === item.id && store.editingKind === 'shape'"
 							:ref="bindEditInput"
-							:value="item.text?.content ?? ''"
-							rows="1"
+							:model-value="item.text?.content ?? ''"
+							type="text"
+							size="sm"
+							variant="outline"
 							placeholder="Type..."
-							class="w-full bg-transparent resize-none outline-none select-text"
-							:style="shapeTextStyle(item)"
+							class="shape-inline-input w-full select-text"
+							:style="shapeInlineInputStyle(item)"
 							@pointerdown.stop
-							@input="
-								store.setShapeTextContent(item.id, ($event.target as HTMLTextAreaElement).value)
-							"
+							@update:model-value="store.setShapeTextContent(item.id, String($event ?? ''))"
 							@blur="finishEditing"
+							@keydown.enter.stop="finishEditing"
 							@keydown.escape.stop="finishEditing"
 						/>
 						<div
@@ -177,7 +181,7 @@
 					<!-- Quick note color dots when selected -->
 					<div
 						v-if="isSelected(item.id) && store.selectedIds.length === 1"
-						class="absolute -bottom-7 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-surface-base/95 border border-outline-gray-1 px-1.5 py-1 shadow-sm"
+						class="absolute -bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-surface-base/95 border border-outline-gray-1 px-1.5 py-1 shadow-sm"
 						@pointerdown.stop
 					>
 						<button
@@ -259,7 +263,19 @@
 
 				<!-- Clickable Note Badge (Vexlio-style popup notes!) -->
 				<button
-					v-if="item.kind !== 'group' && item.kind !== 'freehand' && item.note && (item.note.markdown?.trim() || item.note.code?.trim() || item.note.subSpaceId)"
+					v-if="
+						item.kind !== 'group' &&
+						item.kind !== 'freehand' &&
+						item.note &&
+						(item.note.markdown?.trim() || item.note.code?.trim() || item.note.subSpaceId) &&
+						!(
+							singleSelectedBox?.id === item.id &&
+							item.kind === 'shape' &&
+							!item.locked &&
+							tool === 'select' &&
+							store.editingKind !== 'shape'
+						)
+					"
 					type="button"
 					title="Open attached note"
 					class="absolute z-10 size-6 rounded-full bg-amber-400 hover:bg-amber-500 text-amber-950 shadow flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
@@ -272,6 +288,40 @@
 					<span class="lucide-sticky-note size-3.5" />
 				</button>
 			</template>
+
+			<!-- Quick-add hover ghost shape preview -->
+			<div
+				v-if="quickAddPreview"
+				data-ghost="true"
+				class="absolute pointer-events-none opacity-45"
+				:style="{
+					left: `${quickAddPreview.x}px`,
+					top: `${quickAddPreview.y}px`,
+					width: `${quickAddPreview.width}px`,
+					height: `${quickAddPreview.height}px`,
+				}"
+			>
+				<ShapeRenderer
+					v-if="getShapeByType(quickAddPreview.shapeType)"
+					:shape="getShapeByType(quickAddPreview.shapeType)!"
+					:width="quickAddPreview.width"
+					:height="quickAddPreview.height"
+					:properties="quickAddPreview.properties"
+				/>
+				<div
+					v-if="quickAddPreview.text"
+					class="absolute inset-0 flex overflow-hidden pointer-events-none"
+					:class="shapeTextVerticalClass(quickAddPreview.source)"
+					:style="shapeTextPaddingStyle(quickAddPreview.source)"
+				>
+					<div
+						class="w-full whitespace-pre-wrap break-words opacity-75"
+						:style="shapeTextStyle(quickAddPreview.source)"
+					>
+						{{ quickAddPreview.text }}
+					</div>
+				</div>
+			</div>
 
 			<!-- Live Freehand Ink Preview Stroke -->
 			<svg
@@ -295,6 +345,25 @@
 				xmlns="http://www.w3.org/2000/svg"
 			>
 				<defs>
+					<marker
+						id="sm-ghost-arrow"
+						viewBox="0 0 10 10"
+						refX="8"
+						refY="5"
+						markerWidth="6.5"
+						markerHeight="6.5"
+						orient="auto-start-reverse"
+						markerUnits="strokeWidth"
+					>
+						<path
+							d="M2 1.5L8.5 5L2 8.5"
+							fill="none"
+							stroke="var(--scribble-ghost-stroke, #9ca3af)"
+							stroke-width="1.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						/>
+					</marker>
 					<template v-for="m in markerDefs" :key="m.id">
 						<marker
 							v-if="m.type === 'arrow'"
@@ -428,6 +497,20 @@
 					stroke-linejoin="round"
 					class="pointer-events-none"
 				/>
+				<!-- Quick-add hover ghost connector preview -->
+				<path
+					v-if="quickAddPreview"
+					data-ghost="true"
+					:d="quickAddPreview.connectorD"
+					fill="none"
+					stroke="var(--scribble-ghost-stroke, #9ca3af)"
+					:stroke-width="settingsStore.settings.defaultStrokeWidth"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					marker-end="url(#sm-ghost-arrow)"
+					opacity="0.65"
+					class="pointer-events-none"
+				/>
 			</svg>
 
 			<!-- Layer 2b: Connector Inline Labels -->
@@ -496,7 +579,7 @@
 				}"
 			/>
 
-			<!-- Layer 4: Selection Outlines, Resize/Rotate Handles & Quick-Add '+' -->
+			<!-- Layer 4: Padded Selection Box, Resize/Rotate/Radius Handles & Quick-Add Arrows -->
 			<!-- Single Box Item Selection -->
 			<div
 				v-if="singleSelectedBox && store.editingKind !== 'shape' && store.editingKind !== 'frame'"
@@ -504,54 +587,95 @@
 				:style="selectionBoxStyle(singleSelectedBox)"
 			>
 				<div
-					class="absolute -inset-px border-2 border-primary rounded-1"
+					class="absolute inset-0 border-[1.5px] border-primary"
 					:class="singleSelectedBox.locked ? 'border-amber-500 border-dashed' : ''"
 					:style="
 						singleSelectedBox.kind === 'frame'
-							? { borderRadius: `${(singleSelectedBox.properties.cornerRadius ?? 8) + 1}px` }
+							? { borderRadius: `${singleSelectedBox.properties.cornerRadius ?? 8}px` }
 							: undefined
 					"
 				/>
 
 				<template v-if="!singleSelectedBox.locked && tool === 'select'">
-					<!-- Rotation handle (sits cleanly above top quick-add handle) -->
-					<div class="absolute left-1/2 -top-14 -translate-x-1/2 flex flex-col items-center">
-						<button
-							type="button"
-							title="Drag to rotate (Shift snaps 15°)"
-							class="w-3.5 h-3.5 rounded-full bg-white border-2 border-primary cursor-grab active:cursor-grabbing pointer-events-auto shadow-sm hover:scale-110 transition-transform"
-							@pointerdown.stop="startRotate($event, singleSelectedBox)"
-						/>
-						<div class="w-px h-2.5 bg-primary/70" />
-					</div>
+					<!-- Corner rotation handle (top-right, clear of top quick-add arrow & toolbar) -->
+					<button
+						type="button"
+						title="Drag to rotate (Shift snaps 15°)"
+						aria-label="Rotate shape"
+						class="absolute -top-7 -right-7 w-6 h-6 rounded-full text-primary hover:bg-primary/10 flex items-center justify-center cursor-grab active:cursor-grabbing pointer-events-auto transition-colors"
+						:style="handleScaleStyle"
+						@pointerdown.stop="startRotate($event, singleSelectedBox)"
+					>
+						<svg
+							viewBox="0 0 20 20"
+							class="w-4 h-4"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.7"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M5.5 5.5A7.5 7.5 0 0 1 14.5 14.5" />
+							<path d="M8.5 5.2 5.2 5.2 5.2 8.5" />
+							<path d="M11.5 14.8 14.8 14.8 14.8 11.5" />
+						</svg>
+					</button>
 
-					<!-- 8 Resize handles -->
+					<!-- 8 Crisp Square Resize Handles -->
 					<span
 						v-for="handle in resizeHandles"
 						:key="handle.id"
-						class="absolute bg-white border-2 border-primary rounded-1 pointer-events-auto hover:scale-125 transition-transform"
+						class="absolute bg-surface-base border-[1.5px] border-primary rounded-[1px] pointer-events-auto hover:scale-125 transition-transform shadow-sm"
 						:class="handle.className"
 						:style="handleScaleStyle"
 						@pointerdown.stop="startResize($event, singleSelectedBox, handle.id)"
 					/>
 
-					<!-- Quick-Add '+' Handles on shapes (Whimsical/Lucidchart speed!) -->
+					<!-- Interactive Corner Radius Handle (top-right inner corner) -->
+					<button
+						v-if="showCornerRadiusHandle && singleSelectedBox.kind === 'shape'"
+						type="button"
+						title="Drag to adjust corner radius"
+						aria-label="Adjust corner radius"
+						class="absolute w-3 h-3 rounded-full bg-surface-base border-2 border-primary shadow-sm pointer-events-auto cursor-nwse-resize hover:scale-125 transition-transform"
+						:style="cornerRadiusHandleStyle(singleSelectedBox)"
+						@pointerdown.stop="startCornerRadiusDrag($event, singleSelectedBox)"
+					/>
+
+					<!-- Directional Quick-Add Arrow Handles on shapes -->
 					<template v-if="singleSelectedBox.kind === 'shape' && settingsStore.settings.showQuickAddHandles">
 						<button
 							v-for="q in quickAddHandles"
 							:key="q.side"
 							type="button"
 							:title="`Click to add connected shape (${q.side}) or drag to connect`"
-							class="absolute w-5 h-5 rounded-full bg-primary/90 hover:bg-primary-700 text-white flex items-center justify-center shadow pointer-events-auto opacity-80 hover:opacity-100 hover:scale-110 transition-all cursor-crosshair"
-							:class="q.className"
+							:aria-label="`Add connected shape ${q.side}`"
+							class="absolute w-7 h-7 flex items-center justify-center pointer-events-auto cursor-pointer transition-all hover:scale-110"
+							:class="[
+								q.className,
+								hoveredQuickAddSide === q.side
+									? 'text-primary scale-110'
+									: 'text-ink-gray-5 hover:text-primary',
+							]"
+							@pointerenter="hoveredQuickAddSide = q.side"
+							@pointerleave="onQuickAddPointerLeave(q.side)"
 							@pointerdown.stop="onQuickAddPointerDown($event, singleSelectedBox, q.side)"
 						>
-							<span class="lucide-plus size-3" />
+							<svg
+								viewBox="0 0 20 20"
+								class="w-[18px] h-[18px] drop-shadow-sm"
+								:style="{ transform: `rotate(${q.angle}deg)` }"
+								fill="currentColor"
+								aria-hidden="true"
+							>
+								<path d="M2.5 7.2H10.5V3.4L18 10L10.5 16.6V12.8H2.5Z" />
+							</svg>
 						</button>
 					</template>
 				</template>
 
-				<!-- Live dimension / angle badge during drag/resize/rotate -->
+				<!-- Live dimension / angle / radius badge during drag/resize/rotate -->
 				<div
 					v-if="statusPill"
 					class="absolute left-1/2 -bottom-7 -translate-x-1/2 px-1.5 py-0.5 rounded-1 bg-primary text-white text-[10px] font-semibold tabular-nums whitespace-nowrap shadow"
@@ -616,28 +740,29 @@
 		<!-- Screen-Space Smart Alignment & Spacing Guides -->
 		<GuidesOverlay :guides="activeGuides" :camera="store.camera" />
 
+		<!-- Screen-Space Contextual Shape Quick-Action Toolbar -->
+		<SelectionToolbar
+			v-if="selectedShapeForToolbar && selectionToolbarAnchor"
+			:item="selectedShapeForToolbar"
+			:anchor="selectionToolbarAnchor"
+			:dimmed="hoveredQuickAddSide !== null"
+			@edit-text="startEditShape(selectedShapeForToolbar)"
+			@open-note="emit('open-note', selectedShapeForToolbar.id)"
+			@open-format="(tab) => emit('open-format', tab)"
+		/>
+
 		<!-- Floating Pen / Highlighter Sub-Toolbar -->
 		<div
 			v-if="tool === 'pen'"
 			class="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full border border-outline-gray-1 bg-surface-base/95 backdrop-blur px-3 py-1.5 shadow-lg"
 			@pointerdown.stop
 		>
-			<button
-				type="button"
-				class="px-2.5 py-1 rounded-full text-xs font-medium transition-colors"
-				:class="penMode === 'pen' ? 'bg-ink-gray-9 text-surface-base' : 'text-ink-gray-6 hover:bg-surface-gray-2'"
-				@click="penMode = 'pen'"
-			>
-				Pen
-			</button>
-			<button
-				type="button"
-				class="px-2.5 py-1 rounded-full text-xs font-medium transition-colors"
-				:class="penMode === 'highlighter' ? 'bg-amber-400 text-amber-950' : 'text-ink-gray-6 hover:bg-surface-gray-2'"
-				@click="penMode = 'highlighter'; penColor = '#facc15'"
-			>
-				Highlighter
-			</button>
+			<TabButtons
+				v-model="penMode"
+				:options="penModeOptions"
+				variant="subtle"
+				size="sm"
+			/>
 			<div class="w-px h-4 bg-outline-gray-2" />
 			<button
 				v-for="c in PEN_COLORS"
@@ -675,8 +800,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
+import { TabButtons, TextInput } from 'frappe-ui'
 import {
 	getGridBackgroundStyle,
 	getViewportWorldRect,
@@ -685,17 +811,23 @@ import {
 	zoomAtPoint,
 } from '@/canvas/camera'
 import {
+	clamp,
+	computeQuickAddPlacement,
 	findNearestAnchor,
 	getCardinalPorts,
+	getDefaultCornerRadiusForShape,
 	getItemAnchorWorld,
 	getItemBounds,
 	getRectCenter,
 	getShapeTextInset,
 	normalizeAngle,
+	oppositeSide,
 	rectsIntersect,
 	resolveConnectorPoints,
 	snapAngle,
+	supportsCornerRadiusShape,
 	unionRects,
+	unrotatePoint,
 	type SnapAnchorResult,
 } from '@/canvas/geometry'
 import {
@@ -733,6 +865,7 @@ import { resolveFontFamily } from '@/text/fonts'
 import { textPresets } from '@/text/registry'
 import type { TextProperties } from '@/text/types'
 import GuidesOverlay from './GuidesOverlay.vue'
+import SelectionToolbar, { type SelectionToolbarAnchor } from './SelectionToolbar.vue'
 
 type HandleId = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
 
@@ -746,11 +879,16 @@ const emit = defineEmits<{
 	'open-shortcuts': []
 	'exit-zen': []
 	'open-note': [itemId: string]
+	'open-format': [tab: 'style' | 'text' | 'arrange']
 }>()
 
 const STICKY_COLORS = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fbcfe8', '#fed7aa', '#e9d5ff']
 const PEN_COLORS = ['#171717', '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#facc15']
 const penMode = ref<'pen' | 'highlighter'>('pen')
+const penModeOptions = [
+	{ label: 'Pen', value: 'pen', icon: 'lucide-pen-tool' },
+	{ label: 'Highlighter', value: 'highlighter', icon: 'lucide-highlighter' },
+]
 const penColor = ref('#171717')
 const penSize = ref(4)
 const liveInkPoints = ref<Array<[number, number, number]>>([])
@@ -802,6 +940,7 @@ const { width: viewportW, height: viewportH } = useElementSize(canvasRef)
 
 const isSpacePressed = ref(false)
 const hoveredItemId = ref<string | null>(null)
+const hoveredQuickAddSide = ref<AnchorSide | null>(null)
 const activeGuides = ref<GuideLine[]>([])
 const snapIndicator = ref<SnapAnchorResult | null>(null)
 const marqueeRect = ref<Rect | null>(null)
@@ -816,34 +955,60 @@ const liveConnector = ref<{
 
 // Track which editingId was already auto-focused so re-renders never reset selection
 let focusedEditId: string | null = null
+let lastShapeTap: { id: string; time: number; x: number; y: number } | null = null
+const DOUBLE_TAP_MS = 320
+const DOUBLE_TAP_DIST = 12
+
 function bindEditInput(el: unknown) {
-	if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
+	const inputEl =
+		el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement
+			? el
+			: el &&
+				  typeof el === 'object' &&
+				  'inputElement' in el &&
+				  el.inputElement instanceof HTMLInputElement
+				? el.inputElement
+				: null
+	if (inputEl) {
 		if (focusedEditId !== store.editingId) {
 			focusedEditId = store.editingId
 			nextTick(() => {
-				el.focus()
-				el.select()
+				inputEl.focus()
+				inputEl.select()
+			})
+		}
+	} else if (el && typeof el === 'object' && 'focus' in el && typeof el.focus === 'function') {
+		if (focusedEditId !== store.editingId) {
+			focusedEditId = store.editingId
+			nextTick(() => {
+				;(el as { focus: () => void }).focus()
 			})
 		}
 	}
 }
 
+const SELECTION_PAD = 8
+
+function selectionPad(item: BoxCanvasItem): number {
+	return item.kind === 'frame' ? 0 : SELECTION_PAD
+}
+
 const resizeHandles: { id: HandleId; className: string }[] = [
-	{ id: 'nw', className: 'w-2.5 h-2.5 -top-1.5 -left-1.5 cursor-nwse-resize' },
-	{ id: 'n', className: 'w-2.5 h-2.5 -top-1.5 left-1/2 -ml-1.5 cursor-ns-resize' },
-	{ id: 'ne', className: 'w-2.5 h-2.5 -top-1.5 -right-1.5 cursor-nesw-resize' },
-	{ id: 'e', className: 'w-2.5 h-2.5 top-1/2 -mt-1.5 -right-1.5 cursor-ew-resize' },
-	{ id: 'se', className: 'w-2.5 h-2.5 -bottom-1.5 -right-1.5 cursor-nwse-resize' },
-	{ id: 's', className: 'w-2.5 h-2.5 -bottom-1.5 left-1/2 -ml-1.5 cursor-ns-resize' },
-	{ id: 'sw', className: 'w-2.5 h-2.5 -bottom-1.5 -left-1.5 cursor-nesw-resize' },
-	{ id: 'w', className: 'w-2.5 h-2.5 top-1/2 -mt-1.5 -left-1.5 cursor-ew-resize' },
+	{ id: 'nw', className: 'w-2 h-2 -top-1 -left-1 cursor-nwse-resize' },
+	{ id: 'n', className: 'w-2 h-2 -top-1 left-1/2 -ml-1 cursor-ns-resize' },
+	{ id: 'ne', className: 'w-2 h-2 -top-1 -right-1 cursor-nesw-resize' },
+	{ id: 'e', className: 'w-2 h-2 top-1/2 -mt-1 -right-1 cursor-ew-resize' },
+	{ id: 'se', className: 'w-2 h-2 -bottom-1 -right-1 cursor-nwse-resize' },
+	{ id: 's', className: 'w-2 h-2 -bottom-1 left-1/2 -ml-1 cursor-ns-resize' },
+	{ id: 'sw', className: 'w-2 h-2 -bottom-1 -left-1 cursor-nesw-resize' },
+	{ id: 'w', className: 'w-2 h-2 top-1/2 -mt-1 -left-1 cursor-ew-resize' },
 ]
 
-const quickAddHandles: { side: AnchorSide; className: string }[] = [
-	{ side: 'top', className: '-top-8 left-1/2 -translate-x-1/2' },
-	{ side: 'right', className: 'top-1/2 -right-8 -translate-y-1/2' },
-	{ side: 'bottom', className: '-bottom-8 left-1/2 -translate-x-1/2' },
-	{ side: 'left', className: 'top-1/2 -left-8 -translate-y-1/2' },
+const quickAddHandles: { side: AnchorSide; className: string; angle: number }[] = [
+	{ side: 'top', className: '-top-[34px] left-1/2 -ml-3.5', angle: -90 },
+	{ side: 'right', className: 'top-1/2 -mt-3.5 -right-[34px]', angle: 0 },
+	{ side: 'bottom', className: '-bottom-[34px] left-1/2 -ml-3.5', angle: 90 },
+	{ side: 'left', className: 'top-1/2 -mt-3.5 -left-[34px]', angle: 180 },
 ]
 
 const canvasCursorClass = computed(() => {
@@ -886,6 +1051,126 @@ const singleSelectedBox = computed<BoxCanvasItem | null>(() => {
 	const item = store.selectedItem
 	return item && isBoxItem(item) ? item : null
 })
+
+watch(
+	() => singleSelectedBox.value?.id,
+	() => {
+		hoveredQuickAddSide.value = null
+	},
+)
+
+function maxCornerRadius(item: ShapeCanvasItem): number {
+	return Math.max(0, Math.min(32, Math.floor(Math.min(item.width, item.height) / 2)))
+}
+
+function currentCornerRadius(item: ShapeCanvasItem): number {
+	const raw = item.properties.cornerRadius ?? getDefaultCornerRadiusForShape(item.shapeType)
+	return clamp(raw, 0, maxCornerRadius(item))
+}
+
+const showCornerRadiusHandle = computed(() => {
+	const item = singleSelectedBox.value
+	if (!item || item.kind !== 'shape') return false
+	return supportsCornerRadiusShape(item.shapeType) && item.width >= 44 && item.height >= 36
+})
+
+function cornerRadiusHandleStyle(item: ShapeCanvasItem) {
+	const pad = selectionPad(item)
+	const maxR = maxCornerRadius(item)
+	const inset = Math.max(10, Math.min(maxR, currentCornerRadius(item)))
+	return {
+		top: `${pad + inset - 6}px`,
+		right: `${pad + inset - 6}px`,
+		...handleScaleStyle.value,
+	}
+}
+
+const selectedShapeForToolbar = computed<ShapeCanvasItem | null>(() => {
+	const item = singleSelectedBox.value
+	if (
+		!item ||
+		item.kind !== 'shape' ||
+		item.locked ||
+		props.tool !== 'select' ||
+		store.editingKind === 'shape' ||
+		dragMode.value !== null
+	) {
+		return null
+	}
+	return item
+})
+
+const selectionToolbarAnchor = computed<SelectionToolbarAnchor | null>(() => {
+	const item = selectedShapeForToolbar.value
+	if (!item) return null
+	const bounds = getItemBounds(item, store.items)
+	const clearanceWorld = SELECTION_PAD + (settingsStore.settings.showQuickAddHandles ? 38 : 16)
+	return {
+		centerX: (bounds.x + bounds.width / 2) * store.camera.zoom + store.camera.panX,
+		topY: (bounds.y - clearanceWorld) * store.camera.zoom + store.camera.panY,
+		bottomY: (bounds.y + bounds.height + clearanceWorld) * store.camera.zoom + store.camera.panY,
+		containerWidth: viewportW.value || window.innerWidth,
+		containerHeight: viewportH.value || window.innerHeight,
+	}
+})
+
+const quickAddPreview = computed(() => {
+	const side = hoveredQuickAddSide.value
+	const source = singleSelectedBox.value
+	if (
+		!side ||
+		!source ||
+		source.kind !== 'shape' ||
+		source.locked ||
+		props.tool !== 'select' ||
+		store.editingKind === 'shape' ||
+		dragMode.value !== null ||
+		!settingsStore.settings.showQuickAddHandles
+	) {
+		return null
+	}
+
+	const pos = computeQuickAddPlacement(source, side, source.width, source.height)
+	const targetSide = oppositeSide(side)
+	const startPt = getItemAnchorWorld(source, { itemId: source.id, side, offset: 0.5 })
+	const endPt: Point =
+		targetSide === 'left'
+			? { x: pos.x, y: pos.y + source.height / 2 }
+			: targetSide === 'right'
+				? { x: pos.x + source.width, y: pos.y + source.height / 2 }
+				: targetSide === 'top'
+					? { x: pos.x + source.width / 2, y: pos.y }
+					: { x: pos.x + source.width / 2, y: pos.y + source.height }
+
+	const route = routeConnector({
+		routing: settingsStore.settings.defaultConnectorRouting,
+		start: startPt,
+		end: endPt,
+		startSide: side,
+		endSide: targetSide,
+		startRotation: source.rotation,
+		cornerRadius: settingsStore.settings.defaultCornerRadius,
+	})
+
+	return {
+		source,
+		shapeType: source.shapeType,
+		x: pos.x,
+		y: pos.y,
+		width: source.width,
+		height: source.height,
+		properties: {
+			...source.properties,
+			stroke: 'var(--scribble-ghost-stroke, #9ca3af)',
+		},
+		text: source.text?.content?.trim() ? source.text.content : '',
+		connectorD: route.d,
+	}
+})
+
+function onQuickAddPointerLeave(side: AnchorSide) {
+	if (hoveredQuickAddSide.value === side) hoveredQuickAddSide.value = null
+}
 
 // ---- Unified SVG Connectors & Routing ----
 
@@ -1088,6 +1373,13 @@ type DragState =
 			moved: boolean
 	  }
 	| {
+			mode: 'corner-radius'
+			item: ShapeCanvasItem
+			center: Point
+			origRadius: number
+			moved: boolean
+	  }
+	| {
 			mode: 'endpoint'
 			item: ConnectorCanvasItem
 			which: 'start' | 'end'
@@ -1125,6 +1417,7 @@ function capturePointer(event: PointerEvent) {
 function setDrag(next: DragState | null) {
 	drag = next
 	dragMode.value = next?.mode ?? null
+	if (next !== null) hoveredQuickAddSide.value = null
 }
 
 function isSelected(id: string): boolean {
@@ -1136,6 +1429,7 @@ function onItemPointerLeave(id: string) {
 }
 
 function onCanvasPointerDown(event: PointerEvent) {
+	lastShapeTap = null
 	if (event.button === 1 || isSpacePressed.value || props.tool === 'hand') {
 		setDrag({
 			mode: 'pan',
@@ -1237,6 +1531,31 @@ function onItemPointerDown(event: PointerEvent, item: BoxCanvasItem) {
 		})
 		capturePointer(event)
 		return
+	}
+
+	// Detect double-tap / double-click on shapes reliably across mouse, trackpad, and touch
+	if (
+		item.kind === 'shape' &&
+		!item.locked &&
+		props.tool === 'select' &&
+		event.button === 0 &&
+		!event.shiftKey &&
+		!event.altKey
+	) {
+		const now = Date.now()
+		if (
+			lastShapeTap &&
+			lastShapeTap.id === item.id &&
+			now - lastShapeTap.time <= DOUBLE_TAP_MS &&
+			Math.hypot(event.clientX - lastShapeTap.x, event.clientY - lastShapeTap.y) <= DOUBLE_TAP_DIST
+		) {
+			lastShapeTap = null
+			startEditShape(item)
+			return
+		}
+		lastShapeTap = { id: item.id, time: now, x: event.clientX, y: event.clientY }
+	} else {
+		lastShapeTap = null
 	}
 
 	// Walk up to group root if item belongs to a group
@@ -1358,6 +1677,18 @@ function startRotate(event: PointerEvent, item: BoxCanvasItem) {
 		center,
 		startAngle,
 		origRotation: item.rotation,
+		moved: false,
+	})
+	capturePointer(event)
+}
+
+function startCornerRadiusDrag(event: PointerEvent, item: ShapeCanvasItem) {
+	if (item.locked) return
+	setDrag({
+		mode: 'corner-radius',
+		item,
+		center: getRectCenter(item),
+		origRadius: currentCornerRadius(item),
 		moved: false,
 	})
 	capturePointer(event)
@@ -1497,6 +1828,7 @@ function onPointerMove(event: PointerEvent) {
 		let dx = world.x - drag.startWorld.x
 		let dy = world.y - drag.startWorld.y
 		if (!drag.moved && Math.hypot(dx, dy) > 1.5) {
+			lastShapeTap = null
 			store.beginTransaction(drag.ids)
 			drag.moved = true
 		}
@@ -1655,6 +1987,25 @@ function onPointerMove(event: PointerEvent) {
 		return
 	}
 
+	if (drag.mode === 'corner-radius') {
+		const local = unrotatePoint(world, drag.center, drag.item.rotation)
+		const dxFromRight = drag.item.x + drag.item.width - local.x
+		const dyFromTop = local.y - drag.item.y
+		const maxR = maxCornerRadius(drag.item)
+		const next =
+			dxFromRight <= 2 && dyFromTop <= 2
+				? 0
+				: Math.round(clamp((dxFromRight + dyFromTop) / 2, 0, maxR))
+		if (!drag.moved && next !== drag.origRadius) {
+			store.beginTransaction([drag.item.id])
+			drag.moved = true
+		}
+		if (!drag.moved) return
+		drag.item.properties = { ...drag.item.properties, cornerRadius: next }
+		statusPill.value = `Radius ${next}px`
+		return
+	}
+
 	if (drag.mode === 'endpoint') {
 		if (!drag.moved) {
 			store.beginTransaction([drag.item.id])
@@ -1758,6 +2109,7 @@ function onPointerUp(event: PointerEvent) {
 		finished.mode === 'move' ||
 		finished.mode === 'resize' ||
 		finished.mode === 'rotate' ||
+		finished.mode === 'corner-radius' ||
 		finished.mode === 'endpoint' ||
 		finished.mode === 'bend'
 	) {
@@ -1800,6 +2152,7 @@ function startEditText(item: TextCanvasItem) {
 
 function startEditShape(item: ShapeCanvasItem) {
 	if (item.locked) return
+	if (store.editingId === item.id && store.editingKind === 'shape') return
 	focusedEditId = null
 	store.beginTransaction([item.id])
 	store.startEditing(item.id, 'shape')
@@ -1822,6 +2175,7 @@ function startEditConnectorLabel(item: ConnectorCanvasItem) {
 
 function finishEditing() {
 	focusedEditId = null
+	if (!store.editingId) return
 	store.stopEditing()
 	store.commitTransaction()
 }
@@ -1856,12 +2210,14 @@ function boxContainerStyle(item: BoxCanvasItem) {
 }
 
 function selectionBoxStyle(item: BoxCanvasItem) {
+	const pad = selectionPad(item)
 	return {
-		left: `${item.x}px`,
-		top: `${item.y}px`,
-		width: `${item.width}px`,
-		height: `${item.height}px`,
+		left: `${item.x - pad}px`,
+		top: `${item.y - pad}px`,
+		width: `${item.width + pad * 2}px`,
+		height: `${item.height + pad * 2}px`,
 		transform: item.rotation ? `rotate(${item.rotation}deg)` : undefined,
+		transformOrigin: 'center center',
 	}
 }
 
@@ -1915,6 +2271,20 @@ function shapeTextStyle(item: ShapeCanvasItem) {
 		fontStyle: p.fontStyle ?? 'normal',
 		textDecoration: p.textDecoration ?? 'none',
 		color: p.color,
+		textAlign: p.textAlign,
+		lineHeight: p.lineHeight,
+	}
+}
+
+function shapeInlineInputStyle(item: ShapeCanvasItem) {
+	const p = item.text?.properties
+	if (!p) return {}
+	return {
+		fontFamily: resolveFontFamily(p.fontFamily),
+		fontSize: `${p.fontSize}px`,
+		fontWeight: p.fontWeight,
+		fontStyle: p.fontStyle ?? 'normal',
+		textDecoration: p.textDecoration ?? 'none',
 		textAlign: p.textAlign,
 		lineHeight: p.lineHeight,
 	}
@@ -2117,3 +2487,15 @@ onBeforeUnmount(() => {
 	window.removeEventListener('keyup', onKeyUp)
 })
 </script>
+
+<style scoped>
+.shape-inline-input :deep([data-slot='control']) {
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+	font-style: inherit;
+	text-decoration: inherit;
+	text-align: inherit;
+	line-height: inherit;
+}
+</style>

@@ -88,8 +88,8 @@
 			<Divider />
 
 			<SettingsRow
-				title="Show quick-add '+' handles"
-				description="Display quick-add '+' buttons around selected shapes for rapid branching."
+				title="Show quick-add arrow handles"
+				description="Display directional quick-add arrows around selected shapes for rapid branching."
 			>
 				<Switch
 					:model-value="settings.showQuickAddHandles"

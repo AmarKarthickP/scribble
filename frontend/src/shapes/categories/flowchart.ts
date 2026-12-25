@@ -60,10 +60,12 @@ export const flowchartShapes: ShapeDefinition[] = [
 		keywords: ['flowchart', 'step', 'action', 'rect'],
 		defaultSize: { width: 120, height: 80 },
 		defaultProperties: { ...DEFAULT_STYLE },
-		getGeometry: ({ width, height }) => ({
+		getGeometry: ({ width, height, properties }) => ({
 			kind: 'rect',
 			width,
 			height,
+			rx: properties.cornerRadius ?? 0,
+			ry: properties.cornerRadius ?? 0,
 		}),
 	},
 	{

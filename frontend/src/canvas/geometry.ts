@@ -350,6 +350,50 @@ export function oppositeSide(side: AnchorSide): AnchorSide {
 	}
 }
 
+export const QUICK_ADD_GAP = 88
+
+export const CORNER_RADIUS_SHAPE_TYPES = new Set([
+	'rectangle',
+	'rounded-rectangle',
+	'flowchart-process',
+	'flowchart-alternate-process',
+])
+
+export function supportsCornerRadiusShape(shapeType: string): boolean {
+	return CORNER_RADIUS_SHAPE_TYPES.has(shapeType)
+}
+
+export function getDefaultCornerRadiusForShape(shapeType: string): number {
+	return shapeType === 'rounded-rectangle' || shapeType === 'flowchart-alternate-process'
+		? 12
+		: 0
+}
+
+export function computeQuickAddPlacement(
+	source: Rect,
+	side: AnchorSide,
+	width: number,
+	height: number,
+	gap = QUICK_ADD_GAP,
+): Point {
+	let x: number
+	let y: number
+	if (side === 'right') {
+		x = source.x + source.width + gap
+		y = source.y + (source.height - height) / 2
+	} else if (side === 'left') {
+		x = source.x - width - gap
+		y = source.y + (source.height - height) / 2
+	} else if (side === 'bottom') {
+		x = source.x + (source.width - width) / 2
+		y = source.y + source.height + gap
+	} else {
+		x = source.x + (source.width - width) / 2
+		y = source.y - height - gap
+	}
+	return { x: Math.round(x), y: Math.round(y) }
+}
+
 export function inferBestFacingSides(
 	src: Rect,
 	dst: Rect,
@@ -380,7 +424,7 @@ export function getShapeTextInset(
 	py: number
 } {
 	if (shapeType.includes('diamond') || shapeType.includes('decision') || shapeType === 'rhombus') {
-		return { px: 20, py: 18 }
+		return { px: 20, py: 20 }
 	}
 	if (shapeType.includes('triangle') || shapeType === 'flowchart-extract' || shapeType === 'flowchart-merge') {
 		return { px: 18, py: 22 }
@@ -392,7 +436,7 @@ export function getShapeTextInset(
 		return { px: 10, py: 14 }
 	}
 	if (shapeType === 'parallelogram' || shapeType === 'flowchart-data' || shapeType === 'trapezoid' || shapeType === 'flowchart-manual-operation') {
-		return { px: 18, py: 8 }
+		return { px: 18, py: 12 }
 	}
 	if (shapeType === 'flowchart-predefined-process') {
 		return {
@@ -400,5 +444,5 @@ export function getShapeTextInset(
 			py: height ? Math.max(12, Math.round(height * 0.14)) : 12,
 		}
 	}
-	return { px: 10, py: 6 }
+	return { px: 12, py: 12 }
 }

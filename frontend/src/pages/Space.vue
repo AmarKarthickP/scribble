@@ -10,6 +10,7 @@
 			@open-shortcuts="isShortcutsOpen = true"
 			@exit-zen="isZenMode = false"
 			@open-note="openNoteForItem"
+			@open-format="openFormatPanel"
 		/>
 
 		<!-- Navbar (slides in from top on open / slides up in Zen Mode) -->
@@ -875,6 +876,11 @@ const noteTargetId = ref<string | null>(null)
 function openNoteForItem(itemId: string) {
 	noteTargetId.value = itemId
 	isNoteOpen.value = true
+}
+
+function openFormatPanel(tab: 'style' | 'text' | 'arrange' = 'style') {
+	requestedFormatTab.value = tab
+	isFormatPanelOpen.value = true
 }
 
 const isFormatPanelOpen = ref(true)

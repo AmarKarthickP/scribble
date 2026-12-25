@@ -7,6 +7,7 @@
   --scribble-grid-dot: rgb(115 115 115 / 0.25);
   --scribble-grid-line: rgb(115 115 115 / 0.14);
   --scribble-marker-fill: #ffffff;
+  --scribble-ghost-stroke: #9ca3af;
 }
 
 .dark,
@@ -15,6 +16,7 @@
   --scribble-grid-dot: rgb(255 255 255 / 0.18);
   --scribble-grid-line: rgb(255 255 255 / 0.08);
   --scribble-marker-fill: #1c1c1f;
+  --scribble-ghost-stroke: #71717a;
 }
 
 /* Keep nested Reka menus above frappe-ui Popover content (z-[100]) */

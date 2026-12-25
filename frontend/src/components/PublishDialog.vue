@@ -101,26 +101,12 @@
 				</div>
 
 				<!-- Format selector -->
-				<div class="grid grid-cols-4 gap-2">
-					<button
-						v-for="fmt in formats"
-						:key="fmt.id"
-						type="button"
-						class="flex flex-col items-start gap-1 rounded-4 border p-2.5 text-left transition-colors"
-						:class="
-							selectedFormat === fmt.id
-								? 'border-ink-gray-9 bg-surface-gray-2 text-ink-gray-9'
-								: 'border-outline-gray-1 bg-surface-base text-ink-gray-6 hover:bg-surface-gray-1'
-						"
-						@click="selectedFormat = fmt.id"
-					>
-						<div class="flex items-center gap-1.5">
-							<span :class="fmt.icon" class="size-3.5" />
-							<span class="text-xs font-medium">{{ fmt.label }}</span>
-						</div>
-						<span class="text-[11px] text-ink-gray-5">{{ fmt.hint }}</span>
-					</button>
-				</div>
+				<TabButtons
+					v-model="selectedFormat"
+					:options="formatTabOptions"
+					variant="subtle"
+					size="sm"
+				/>
 
 				<!-- Options -->
 				<div
@@ -134,62 +120,32 @@
 
 					<div class="flex items-center justify-between">
 						<span class="text-xs text-ink-gray-7">Export theme</span>
-						<div class="flex items-center rounded-3 border border-outline-gray-1 p-0.5 bg-surface-gray-1">
-							<button
-								v-for="t in (['light', 'dark'] as const)"
-								:key="t"
-								type="button"
-								class="px-2.5 py-1 rounded-2 text-xs font-medium capitalize transition-colors"
-								:class="
-									exportTheme === t
-										? 'bg-surface-base text-ink-gray-9 shadow-sm'
-										: 'text-ink-gray-5 hover:text-ink-gray-8'
-								"
-								@click="exportTheme = t"
-							>
-								{{ t }}
-							</button>
-						</div>
+						<TabButtons
+							v-model="exportTheme"
+							:options="themeTabOptions"
+							variant="subtle"
+							size="sm"
+						/>
 					</div>
 
 					<div v-if="selectedFormat === 'png'" class="flex items-center justify-between">
 						<span class="text-xs text-ink-gray-7">Resolution scale</span>
-						<div class="flex items-center rounded-3 border border-outline-gray-1 p-0.5 bg-surface-gray-1">
-							<button
-								v-for="s in ([1, 2, 3] as const)"
-								:key="s"
-								type="button"
-								class="px-2.5 py-1 rounded-2 text-xs font-medium transition-colors"
-								:class="
-									pngScale === s
-										? 'bg-surface-base text-ink-gray-9 shadow-sm'
-										: 'text-ink-gray-5 hover:text-ink-gray-8'
-								"
-								@click="pngScale = s"
-							>
-								{{ s }}×
-							</button>
-						</div>
+						<TabButtons
+							v-model="pngScale"
+							:options="scaleTabOptions"
+							variant="subtle"
+							size="sm"
+						/>
 					</div>
 
 					<div v-if="selectedFormat === 'pdf'" class="flex items-center justify-between">
 						<span class="text-xs text-ink-gray-7">Page layout</span>
-						<div class="flex items-center rounded-3 border border-outline-gray-1 p-0.5 bg-surface-gray-1">
-							<button
-								v-for="m in ([{ id: 'fit', label: 'Fit all' }, { id: 'frames', label: 'Per frame' }] as const)"
-								:key="m.id"
-								type="button"
-								class="px-2.5 py-1 rounded-2 text-xs font-medium transition-colors"
-								:class="
-									pdfMode === m.id
-										? 'bg-surface-base text-ink-gray-9 shadow-sm'
-										: 'text-ink-gray-5 hover:text-ink-gray-8'
-								"
-								@click="pdfMode = m.id"
-							>
-								{{ m.label }}
-							</button>
-						</div>
+						<TabButtons
+							v-model="pdfMode"
+							:options="pdfLayoutOptions"
+							variant="subtle"
+							size="sm"
+						/>
 					</div>
 				</div>
 
@@ -233,7 +189,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Button, Dialog, Switch, toast } from 'frappe-ui'
+import { Button, Dialog, Switch, TabButtons, toast } from 'frappe-ui'
 import {
 	copyPngToClipboard,
 	downloadJson,
@@ -280,11 +236,27 @@ const pngScale = ref<1 | 2 | 3>(2)
 const pdfMode = ref<'fit' | 'frames'>('fit')
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
-const formats: Array<{ id: ExportFormat; label: string; hint: string; icon: string }> = [
-	{ id: 'svg', label: 'SVG', hint: 'Vector', icon: 'lucide-file-code-2' },
-	{ id: 'png', label: 'PNG', hint: 'Image', icon: 'lucide-image' },
-	{ id: 'pdf', label: 'PDF', hint: 'Print', icon: 'lucide-file-text' },
-	{ id: 'json', label: 'JSON', hint: 'Backup', icon: 'lucide-braces' },
+const formatTabOptions = [
+	{ label: 'SVG', value: 'svg', icon: 'lucide-file-code-2' },
+	{ label: 'PNG', value: 'png', icon: 'lucide-image' },
+	{ label: 'PDF', value: 'pdf', icon: 'lucide-file-text' },
+	{ label: 'JSON', value: 'json', icon: 'lucide-braces' },
+]
+
+const themeTabOptions = [
+	{ label: 'Light', value: 'light', icon: 'lucide-sun' },
+	{ label: 'Dark', value: 'dark', icon: 'lucide-moon' },
+]
+
+const scaleTabOptions = [
+	{ label: '1×', value: 1 },
+	{ label: '2×', value: 2 },
+	{ label: '3×', value: 3 },
+]
+
+const pdfLayoutOptions = [
+	{ label: 'Fit all', value: 'fit' },
+	{ label: 'Per frame', value: 'frames' },
 ]
 
 watch(open, (isOpen) => {

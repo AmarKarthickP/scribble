@@ -8,12 +8,15 @@ import {
 	zoomAtPoint,
 } from '@/canvas/camera'
 import {
+	computeQuickAddPlacement,
+	getDefaultCornerRadiusForShape,
 	getItemAnchorWorld,
 	getItemBounds,
 	inferBestFacingSides,
 	normalizeAngle,
 	oppositeSide,
 	resolveConnectorPoints,
+	supportsCornerRadiusShape,
 	unionRects,
 } from '@/canvas/geometry'
 import { computeAutoLayout, type LayoutDirection } from '@/canvas/layout'
@@ -548,25 +551,9 @@ export const useCanvasStore = defineStore('canvas', () => {
 		const def = getShapeByType(resolvedType) ?? getShapeByType('flowchart-process')
 		if (!def) return null
 
-		const gap = 88
 		const width = source.kind === 'shape' ? source.width : def.defaultSize.width
 		const height = source.kind === 'shape' ? source.height : def.defaultSize.height
-
-		let x: number
-		let y: number
-		if (side === 'right') {
-			x = source.x + source.width + gap
-			y = source.y + (source.height - height) / 2
-		} else if (side === 'left') {
-			x = source.x - width - gap
-			y = source.y + (source.height - height) / 2
-		} else if (side === 'bottom') {
-			x = source.x + (source.width - width) / 2
-			y = source.y + source.height + gap
-		} else {
-			x = source.x + (source.width - width) / 2
-			y = source.y - height - gap
-		}
+		const { x, y } = computeQuickAddPlacement(source, side, width, height)
 
 		const newShapeId = createId('shape')
 		const newConnId = createId('conn')
@@ -832,6 +819,29 @@ export const useCanvasStore = defineStore('canvas', () => {
 				const item = items[id] as ShapeCanvasItem
 				item.properties = { ...item.properties, ...patch }
 			}
+		})
+	}
+
+	function changeShapeType(id: string, nextShapeType: string) {
+		const item = items[id]
+		if (!item || item.kind !== 'shape' || item.locked || item.shapeType === nextShapeType) return
+		const def = getShapeByType(nextShapeType)
+		if (!def) return
+		recordMutation([id], false, () => {
+			item.shapeType = def.type
+			item.name = def.label
+			const nextProps: ShapeProperties = { ...item.properties }
+			if (supportsCornerRadiusShape(def.type)) {
+				nextProps.cornerRadius =
+					def.defaultProperties.cornerRadius !== undefined
+						? item.properties.cornerRadius && item.properties.cornerRadius > 0
+							? item.properties.cornerRadius
+							: (settingsStore.settings.defaultCornerRadius || def.defaultProperties.cornerRadius)
+						: getDefaultCornerRadiusForShape(def.type)
+			} else {
+				delete nextProps.cornerRadius
+			}
+			item.properties = nextProps
 		})
 	}
 
@@ -1995,6 +2005,7 @@ export const useCanvasStore = defineStore('canvas', () => {
 		order,
 		meta,
 		camera,
+		viewportInsets,
 		selectedIds,
 		selectedId,
 		selectedItems,
@@ -2055,6 +2066,7 @@ export const useCanvasStore = defineStore('canvas', () => {
 		setSelectedRotation,
 		setSelectedOpacity,
 		updateSelectedShapeProperties,
+		changeShapeType,
 		updateSelectedFrameProperties,
 		updateSelectedConnectorProperties,
 		updateSelectedTextProperties,

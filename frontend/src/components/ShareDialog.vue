@@ -6,44 +6,12 @@
 	>
 		<div class="flex flex-col gap-4 py-1">
 			<!-- Tabs -->
-			<div class="flex items-center gap-1 rounded-4 bg-surface-gray-1 p-1 border border-outline-gray-1">
-				<button
-					type="button"
-					class="flex-1 flex items-center justify-center gap-1.5 rounded-3 px-3 py-1.5 text-xs font-medium transition-colors"
-					:class="
-						activeTab === 'people'
-							? 'bg-surface-base text-ink-gray-9 shadow-sm'
-							: 'text-ink-gray-5 hover:text-ink-gray-8'
-					"
-					@click="activeTab = 'people'"
-				>
-					<span class="lucide-users size-3.5" />
-					People & Roles
-					<span
-						v-if="shares.length > 0"
-						class="rounded-full bg-surface-gray-2 px-1.5 text-[10px] text-ink-gray-7"
-					>
-						{{ shares.length }}
-					</span>
-				</button>
-				<button
-					type="button"
-					class="flex-1 flex items-center justify-center gap-1.5 rounded-3 px-3 py-1.5 text-xs font-medium transition-colors"
-					:class="
-						activeTab === 'link'
-							? 'bg-surface-base text-ink-gray-9 shadow-sm'
-							: 'text-ink-gray-5 hover:text-ink-gray-8'
-					"
-					@click="activeTab = 'link'"
-				>
-					<span class="lucide-link size-3.5" />
-					Public Link
-					<span
-						v-if="isPublic"
-						class="size-1.5 rounded-full bg-ink-green-3"
-					/>
-				</button>
-			</div>
+			<TabButtons
+				v-model="activeTab"
+				:options="shareTabOptions"
+				variant="subtle"
+				size="sm"
+			/>
 
 			<!-- Tab 1: People & Roles -->
 			<div v-if="activeTab === 'people'" class="flex flex-col gap-3">
@@ -282,7 +250,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Button, Dialog, Switch, TextInput, toast } from 'frappe-ui'
+import { Button, Dialog, Switch, TabButtons, TextInput, toast } from 'frappe-ui'
 import {
 	useSpacesStore,
 	type ScribbleShareEntry,
@@ -311,6 +279,18 @@ const open = defineModel<boolean>({ required: true })
 
 const spacesStore = useSpacesStore()
 const activeTab = ref<'people' | 'link'>('link')
+const shareTabOptions = computed(() => [
+	{
+		label: shares.value.length > 0 ? `People & Roles (${shares.value.length})` : 'People & Roles',
+		value: 'people',
+		icon: 'lucide-users',
+	},
+	{
+		label: 'Public Link',
+		value: 'link',
+		icon: props.isPublic ? 'lucide-globe' : 'lucide-link',
+	},
+])
 
 // Public link state
 const isSaving = ref(false)
