@@ -95,7 +95,7 @@
 							:ref="bindEditInput"
 							:model-value="item.text?.content ?? ''"
 							type="text"
-							size="sm"
+							size="md"
 							variant="outline"
 							placeholder="Type..."
 							class="shape-inline-input w-full select-text"
